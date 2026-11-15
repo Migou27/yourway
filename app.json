@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "YourWay",
+    "slug": "yourway",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "yourway",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.yourway.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "YourWay utilise votre position pour afficher la carte et suivre vos déplacements pendant votre plage horaire active.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "YourWay utilise votre position en arrière-plan pour tracer automatiquement vos parcours dans le respect de vos horaires et zones d'exclusion.",
+        "NSLocationAlwaysUsageDescription": "YourWay utilise votre position en arrière-plan pour enregistrer vos trajets.",
+        "UIBackgroundModes": [
+          "location",
+          "fetch"
+        ]
+      }
+    },
+    "android": {
+      "package": "com.yourway.app",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Autoriser YourWay à accéder à votre position en arrière-plan pour enregistrer automatiquement vos trajets pendant vos heures actives.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#007AFF"
+        }
+      ]
+    ]
+  }
+}

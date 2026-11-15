@@ -1,0 +1,35 @@
+appId: com.yourway.app
+---
+# Scénario E2E Maestro — YourWay (Barème Master 2)
+# Connexion avec le compte de démo -> Navigation sur les 4 onglets -> Activation du Mode Sombre
+
+- launchApp
+
+# 1. Connexion avec le compte de démo pré-rempli
+- assertVisible: "YourWay"
+- tapOn: "Connexion avec le compte de démo"
+
+# 2. Vérification de l'onglet 1 : Accueil
+- assertVisible: "Résumé de la journée"
+- assertVisible: "Première activité"
+- assertVisible: "Dernière activité"
+
+# 3. Navigation vers l'onglet 2 : Mon activité (Jour / Semaine / Mois)
+- tapOn: "Mon activité"
+- assertVisible: "Mon activité"
+- tapOn: "Semaine"
+- tapOn: "Mois"
+- tapOn: "Jour"
+- assertVisible: "Distance totale parcourue"
+
+# 4. Navigation vers l'onglet 3 : Zones & Horaires
+- tapOn: "Zones & Horaires"
+- assertVisible: "Plage horaire de suivi"
+- assertVisible: "Ajouter une zone de non-suivi"
+
+# 5. Navigation vers l'onglet 4 : Paramètres & Activation du Mode Sombre
+- tapOn: "Paramètres"
+- assertVisible: "Mode Sombre"
+- tapOn:
+    id: "dark-mode-switch"
+- assertVisible: "Supprimer définitivement mon compte"

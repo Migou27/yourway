@@ -1,0 +1,65 @@
+process.env.RNTL_SKIP_DEPS_CHECK = 'true';
+
+import React from 'react';
+import { View } from 'react-native';
+
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(() => Promise.resolve(null)),
+  setItem: jest.fn(() => Promise.resolve()),
+  removeItem: jest.fn(() => Promise.resolve()),
+}));
+
+jest.mock('@react-native-community/netinfo', () => ({
+  addEventListener: jest.fn(() => jest.fn()),
+  fetch: jest.fn(() =>
+    Promise.resolve({ isConnected: true, isInternetReachable: true })
+  ),
+}));
+
+jest.mock('react-native-safe-area-context', () => {
+  const ReactLib = require('react');
+  const { View: RNView } = require('react-native');
+  return {
+    SafeAreaProvider: ({ children }) =>
+      ReactLib.createElement(RNView, null, children),
+    SafeAreaView: ({ children, style }) =>
+      ReactLib.createElement(RNView, { style }, children),
+    useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  };
+});
+
+jest.mock('react-native-maps', () => {
+  const ReactLib = require('react');
+  const { View: RNView } = require('react-native');
+  const MockMapView = (props) =>
+    ReactLib.createElement(RNView, { testID: 'mock-map-view', ...props }, props.children);
+  const MockMarker = (props) =>
+    ReactLib.createElement(RNView, { testID: 'mock-map-marker', ...props });
+  const MockCircle = (props) =>
+    ReactLib.createElement(RNView, { testID: 'mock-map-circle', ...props });
+  const MockPolyline = (props) =>
+    ReactLib.createElement(RNView, { testID: 'mock-map-polyline', ...props });
+
+  return {
+    __esModule: true,
+    default: MockMapView,
+    Marker: MockMarker,
+    Circle: MockCircle,
+    Polyline: MockPolyline,
+  };
+});
+
+jest.mock('@expo/vector-icons', () => {
+  const ReactLib = require('react');
+  const { Text: RNText } = require('react-native');
+  return {
+    Ionicons: ({ name }) => ReactLib.createElement(RNText, null, name),
+  };
+});
+
+jest.mock('expo-notifications', () => ({
+  setNotificationHandler: jest.fn(),
+  getPermissionsAsync: jest.fn(() => Promise.resolve({ status: 'granted' })),
+  requestPermissionsAsync: jest.fn(() => Promise.resolve({ status: 'granted' })),
+  scheduleNotificationAsync: jest.fn(() => Promise.resolve('notif-id')),
+}));

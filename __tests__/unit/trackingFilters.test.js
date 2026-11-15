@@ -1,0 +1,78 @@
+import {
+  calculateHaversineDistance,
+  isInExclusionZone,
+  isWithinSchedule,
+  getFirstAndLastActivity,
+} from '../../src/utils/trackingFilters';
+
+describe('Tests Unitaires YourWay — trackingFilters.js (Barème Master 2)', () => {
+  // Test Unitaire 1 : Haversine & exclusion de zone
+  test('1. calculateHaversineDistance & isInExclusionZone : rejette un point à ~150m du centre d’une zone de rayon 200m', () => {
+    const zoneCenter = { latitude: 48.8566, longitude: 2.3522 };
+    // Décalage d'environ +0.00135 degré de latitude (~150 mètres au nord)
+    const pointAt150m = { latitude: 48.85795, longitude: 2.3522 };
+    // Décalage d'environ +0.0030 degré de latitude (~333 mètres au nord)
+    const pointAt333m = { latitude: 48.8596, longitude: 2.3522 };
+
+    const distance150 = calculateHaversineDistance(zoneCenter, pointAt150m);
+    expect(distance150).toBeGreaterThan(135);
+    expect(distance150).toBeLessThan(165);
+
+    const exclusionZones = [
+      {
+        id: 'zone-domicile',
+        name: 'Domicile',
+        latitude: zoneCenter.latitude,
+        longitude: zoneCenter.longitude,
+        radius: 200,
+        enabled: true,
+      },
+    ];
+
+    // Le point à ~150m est bien dans la zone de 200m -> rejeté (true)
+    expect(isInExclusionZone(pointAt150m, exclusionZones)).toBe(true);
+    // Le point à ~333m est en dehors de la zone de 200m -> autorisé (false)
+    expect(isInExclusionZone(pointAt333m, exclusionZones)).toBe(false);
+  });
+
+  // Test Unitaire 2 : Plage horaire active
+  test('2. isWithinSchedule : rejette un point à 22h30 si la plage horaire est 08h00-20h00 et accepte un point à 14h15', () => {
+    const startHour = '08:00';
+    const endHour = '20:00';
+
+    expect(isWithinSchedule('22:30', startHour, endHour)).toBe(false);
+    expect(isWithinSchedule('07:59', startHour, endHour)).toBe(false);
+    expect(isWithinSchedule('14:15', startHour, endHour)).toBe(true);
+    expect(isWithinSchedule('08:00', startHour, endHour)).toBe(true);
+    expect(isWithinSchedule('20:00', startHour, endHour)).toBe(true);
+  });
+
+  // Test Unitaire 3 : Première activité, dernière activité et distance totale
+  test('3. getFirstAndLastActivity : extrait correctement les bornes horaires et la distance totale d’un tableau de points GPS', () => {
+    const rawPoints = [
+      {
+        latitude: 48.8606,
+        longitude: 2.3376,
+        timestamp: '2026-11-15T12:30:00.000Z',
+      },
+      {
+        latitude: 48.8566,
+        longitude: 2.3522,
+        timestamp: '2026-11-15T08:15:00.000Z',
+      },
+      {
+        latitude: 48.8738,
+        longitude: 2.295,
+        timestamp: '2026-11-15T18:45:00.000Z',
+      },
+    ];
+
+    const summary = getFirstAndLastActivity(rawPoints);
+
+    expect(summary.pointCount).toBe(3);
+    expect(summary.firstActivityAt).toBe('2026-11-15T08:15:00.000Z');
+    expect(summary.lastActivityAt).toBe('2026-11-15T18:45:00.000Z');
+    expect(summary.totalDistanceMeters).toBeGreaterThan(4000);
+    expect(summary.totalDistanceKm).toBeGreaterThan(4);
+  });
+});

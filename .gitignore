@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native builds
+ios/
+android/
+
+# Environment variables (Security Checklist: never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Hors-repo project documents, AI instructions, skills & roadmap
+documents/
+AGENTS.md
+agent.md
+.agents/
+ROADMAP.md
+DOC_IA.md
+
+# Logs & OS
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+*.pem
+
+# Testing
+coverage/
