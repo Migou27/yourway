@@ -71,7 +71,7 @@ export function TrackingProvider({
           }
           startBackgroundLocationTracking();
         }
-      } catch (_err) {}
+      } catch (_err) { }
     })();
 
     return () => { mounted = false; };

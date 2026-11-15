@@ -6,6 +6,7 @@ export const STORAGE_KEYS = {
   EXCLUSION_ZONES: '@yourway_exclusion_zones_v2',
   DAILY_TRIPS_MAP: '@yourway_daily_trips_map_v2',
   MOCK_DATA_ENABLED: '@yourway_mock_data_enabled_v2',
+  TRACKING_ENABLED: '@yourway_tracking_enabled_v2',
 };
 
 export const DEFAULT_WEEKLY_SCHEDULE = {
@@ -80,36 +81,39 @@ export function buildInitialLocalTrips() {
 
 export async function loadLocalAppState() {
   try {
-    const [onboardingRaw, scheduleRaw, zonesRaw, tripsRaw, mockEnabledRaw] = await Promise.all([
+    const [onboardingRaw, scheduleRaw, zonesRaw, tripsRaw, mockEnabledRaw, trackingRaw] = await Promise.all([
       AsyncStorage.getItem(STORAGE_KEYS.ONBOARDING_DONE),
       AsyncStorage.getItem(STORAGE_KEYS.WEEKLY_SCHEDULE),
       AsyncStorage.getItem(STORAGE_KEYS.EXCLUSION_ZONES),
       AsyncStorage.getItem(STORAGE_KEYS.DAILY_TRIPS_MAP),
       AsyncStorage.getItem(STORAGE_KEYS.MOCK_DATA_ENABLED),
+      AsyncStorage.getItem(STORAGE_KEYS.TRACKING_ENABLED),
     ]);
 
-    const hasCompletedOnboarding = onboardingRaw !== 'false';
-    const isMockDataEnabled = mockEnabledRaw === 'true';
-    const schedule = scheduleRaw ? JSON.parse(scheduleRaw) : DEFAULT_WEEKLY_SCHEDULE;
-    const exclusionZones = zonesRaw ? JSON.parse(zonesRaw) : [];
-    const dailyTripsMap = tripsRaw ? JSON.parse(tripsRaw) : {};
-
     return {
-      hasCompletedOnboarding,
-      isMockDataEnabled,
-      schedule,
-      exclusionZones,
-      dailyTripsMap,
+      hasCompletedOnboarding: onboardingRaw !== 'false',
+      isMockDataEnabled: mockEnabledRaw === 'true',
+      isTrackingEnabled: trackingRaw !== 'false',
+      schedule: scheduleRaw ? JSON.parse(scheduleRaw) : null,
+      exclusionZones: zonesRaw ? JSON.parse(zonesRaw) : null,
+      dailyTripsMap: tripsRaw ? JSON.parse(tripsRaw) : null,
     };
   } catch (_err) {
     return {
       hasCompletedOnboarding: true,
       isMockDataEnabled: false,
-      schedule: DEFAULT_WEEKLY_SCHEDULE,
-      exclusionZones: [],
-      dailyTripsMap: {},
+      isTrackingEnabled: true,
+      schedule: null,
+      exclusionZones: null,
+      dailyTripsMap: null,
     };
   }
+}
+
+export async function saveTrackingEnabled(enabled = true) {
+  try {
+    await AsyncStorage.setItem(STORAGE_KEYS.TRACKING_ENABLED, enabled ? 'true' : 'false');
+  } catch (_err) {}
 }
 
 export async function saveOnboardingDone(done = true) {
