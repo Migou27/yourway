@@ -1,90 +1,122 @@
-import React, { createContext, useContext, useState, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import {
-  isWithinSchedule,
+  isWithinWeeklySchedule,
   isInExclusionZone,
   getFirstAndLastActivity,
+  getEffectiveDaySchedule,
 } from '../utils/trackingFilters';
 import { sendLocalTrackingNotification } from '../services/notificationService';
+import {
+  DEFAULT_WEEKLY_SCHEDULE,
+  DEFAULT_EXCLUSION_ZONES,
+  buildInitialLocalTrips,
+  loadLocalAppState,
+  saveOnboardingDone,
+  saveLocalSchedule,
+  saveLocalExclusionZones,
+} from '../services/localStorageService';
 
 const DEFAULT_CURRENT_LOCATION = {
   latitude: 48.8566,
   longitude: 2.3522,
 };
 
-const INITIAL_EXCLUSION_ZONES = [
-  {
-    id: 'zone-home',
-    name: 'Domicile (Vie privée)',
-    latitude: 48.8584,
-    longitude: 2.3488,
-    radius: 200,
-    enabled: true,
-  },
-  {
-    id: 'zone-campus',
-    name: 'Campus Ynov Paris',
-    latitude: 48.8924,
-    longitude: 2.2369,
-    radius: 150,
-    enabled: true,
-  },
-];
-
-const DEMO_POINTS_BY_PERIOD = {
-  day: [
-    { latitude: 48.8566, longitude: 2.3522, timestamp: '2026-11-15T08:15:00.000Z', label: 'Départ Châtelet' },
-    { latitude: 48.8606, longitude: 2.3376, timestamp: '2026-11-15T08:42:00.000Z', label: 'Passage Louvre' },
-    { latitude: 48.8656, longitude: 2.3212, timestamp: '2026-11-15T09:10:00.000Z', label: 'Concorde' },
-    { latitude: 48.8738, longitude: 2.295, timestamp: '2026-11-15T12:30:00.000Z', label: 'Étoile' },
-    { latitude: 48.8867, longitude: 2.3431, timestamp: '2026-11-15T18:45:00.000Z', label: 'Arrivée Montmartre' },
-  ],
-  week: [
-    { latitude: 48.8462, longitude: 2.3464, timestamp: '2026-11-10T08:05:00.000Z', label: 'Lundi - Panthéon' },
-    { latitude: 48.8566, longitude: 2.3522, timestamp: '2026-11-11T09:20:00.000Z', label: 'Mardi - Hôtel de Ville' },
-    { latitude: 48.8638, longitude: 2.3615, timestamp: '2026-11-12T14:10:00.000Z', label: 'Mercredi - Marais' },
-    { latitude: 48.8704, longitude: 2.3327, timestamp: '2026-11-13T17:35:00.000Z', label: 'Jeudi - Opéra' },
-    { latitude: 48.8867, longitude: 2.3431, timestamp: '2026-11-15T19:15:00.000Z', label: 'Dimanche - Montmartre' },
-  ],
-  month: [
-    { latitude: 48.8323, longitude: 2.3561, timestamp: '2026-11-01T08:30:00.000Z', label: '01 Nov - Place d’Italie' },
-    { latitude: 48.853, longitude: 2.3499, timestamp: '2026-11-05T10:00:00.000Z', label: '05 Nov - Cité' },
-    { latitude: 48.8606, longitude: 2.3376, timestamp: '2026-11-10T11:45:00.000Z', label: '10 Nov - Louvre' },
-    { latitude: 48.8738, longitude: 2.295, timestamp: '2026-11-12T16:20:00.000Z', label: '12 Nov - Arc de Triomphe' },
-    { latitude: 48.8867, longitude: 2.3431, timestamp: '2026-11-15T19:30:00.000Z', label: '15 Nov - Sacré-Cœur' },
-  ],
-};
-
 const TrackingContext = createContext(null);
 
 export function TrackingProvider({
   children,
-  initialSchedule = { startHour: '08:00', endHour: '20:00', enabled: true },
-  initialZones = INITIAL_EXCLUSION_ZONES,
+  initialSchedule = DEFAULT_WEEKLY_SCHEDULE,
+  initialZones = DEFAULT_EXCLUSION_ZONES,
 }) {
+  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(true);
+  const [isStorageHydrated, setIsStorageHydrated] = useState(false);
   const [schedule, setSchedule] = useState(initialSchedule);
   const [exclusionZones, setExclusionZones] = useState(initialZones);
+  const [dailyTripsMap, setDailyTripsMap] = useState(() => buildInitialLocalTrips());
   const [isTrackingEnabled, setIsTrackingEnabled] = useState(true);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [currentLocation, setCurrentLocation] = useState(DEFAULT_CURRENT_LOCATION);
-  const [pointsByPeriod, setPointsByPeriod] = useState(DEMO_POINTS_BY_PERIOD);
   const [screenSimState, setScreenSimState] = useState({
     isLoading: false,
     isError: false,
     isOffline: false,
   });
 
-  const updateSchedule = (nextStartHour, nextEndHour, enabled = schedule.enabled) => {
-    setSchedule({
+  useEffect(() => {
+    if (process.env.JEST_WORKER_ID !== undefined) {
+      setIsStorageHydrated(true);
+      return undefined;
+    }
+    let mounted = true;
+    loadLocalAppState().then((loaded) => {
+      if (!mounted) {
+        return;
+      }
+      setHasCompletedOnboarding(loaded.hasCompletedOnboarding);
+      if (loaded.schedule) {
+        setSchedule({
+          ...DEFAULT_WEEKLY_SCHEDULE,
+          ...loaded.schedule,
+          days: {
+            ...DEFAULT_WEEKLY_SCHEDULE.days,
+            ...(loaded.schedule.days || {}),
+          },
+        });
+      }
+      if (Array.isArray(loaded.exclusionZones)) {
+        setExclusionZones(loaded.exclusionZones);
+      }
+      if (loaded.dailyTripsMap) {
+        setDailyTripsMap(loaded.dailyTripsMap);
+      }
+      setIsStorageHydrated(true);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const completeOnboarding = async () => {
+    setHasCompletedOnboarding(true);
+    await saveOnboardingDone(true);
+  };
+
+  const resetOnboarding = async () => {
+    setHasCompletedOnboarding(false);
+    await saveOnboardingDone(false);
+  };
+
+  const updateSchedule = (nextStartHour, nextEndHour, enabled = schedule.enabled, nextDays = null) => {
+    const updated = {
+      ...schedule,
       startHour: nextStartHour,
       endHour: nextEndHour,
       enabled,
-    });
+      days: nextDays || schedule.days || DEFAULT_WEEKLY_SCHEDULE.days,
+    };
+    setSchedule(updated);
+    saveLocalSchedule(updated);
+
     if (notificationsEnabled) {
       sendLocalTrackingNotification(
         'Plage horaire mise à jour',
-        `Suivi actif entre ${nextStartHour} et ${nextEndHour}.`
+        `Suivi actif par défaut de ${nextStartHour} à ${nextEndHour}.`
       );
     }
+  };
+
+  const updateDaySchedule = (dayKey, dayUpdates) => {
+    const currentDays = schedule.days || DEFAULT_WEEKLY_SCHEDULE.days;
+    const updatedDays = {
+      ...currentDays,
+      [dayKey]: {
+        ...currentDays[dayKey],
+        ...dayUpdates,
+      },
+    };
+    const updated = { ...schedule, days: updatedDays };
+    setSchedule(updated);
+    saveLocalSchedule(updated);
   };
 
   const addExclusionZone = ({ name, latitude, longitude, radius }) => {
@@ -97,7 +129,11 @@ export function TrackingProvider({
       radius: parsedRadius,
       enabled: true,
     };
-    setExclusionZones((prev) => [...prev, newZone]);
+    setExclusionZones((prev) => {
+      const next = [...prev, newZone];
+      saveLocalExclusionZones(next);
+      return next;
+    });
     if (notificationsEnabled) {
       sendLocalTrackingNotification(
         'Zone de non-suivi ajoutée',
@@ -108,13 +144,19 @@ export function TrackingProvider({
   };
 
   const removeExclusionZone = (zoneId) => {
-    setExclusionZones((prev) => prev.filter((z) => z.id !== zoneId));
+    setExclusionZones((prev) => {
+      const next = prev.filter((z) => z.id !== zoneId);
+      saveLocalExclusionZones(next);
+      return next;
+    });
   };
 
   const toggleExclusionZone = (zoneId) => {
-    setExclusionZones((prev) =>
-      prev.map((z) => (z.id === zoneId ? { ...z, enabled: !z.enabled } : z))
-    );
+    setExclusionZones((prev) => {
+      const next = prev.map((z) => (z.id === zoneId ? { ...z, enabled: !z.enabled } : z));
+      saveLocalExclusionZones(next);
+      return next;
+    });
   };
 
   const toggleBackgroundTracking = () => {
@@ -139,18 +181,38 @@ export function TrackingProvider({
     if (isInExclusionZone(currentLocation, exclusionZones)) {
       return 'in_exclusion_zone';
     }
-    const now = new Date();
-    if (schedule.enabled && !isWithinSchedule(now, schedule.startHour, schedule.endHour)) {
+    if (!isWithinWeeklySchedule(new Date(), schedule)) {
       return 'out_of_schedule';
     }
     return 'active';
   }, [isTrackingEnabled, currentLocation, exclusionZones, schedule]);
 
-  const getActivitySummary = (period = 'day') => {
-    const pts = pointsByPeriod[period] || [];
-    const stats = getFirstAndLastActivity(pts);
+  const todayEffectiveSchedule = useMemo(
+    () => getEffectiveDaySchedule(new Date(), schedule),
+    [schedule]
+  );
+
+  const availableDates = useMemo(
+    () => Object.keys(dailyTripsMap).sort((a, b) => (a < b ? 1 : -1)),
+    [dailyTripsMap]
+  );
+
+  const getActivitySummary = (period = 'day', specificDateKey = null) => {
+    const todayKey = new Date().toISOString().slice(0, 10);
+    let points = [];
+
+    if (period === 'day') {
+      const targetKey = specificDateKey || availableDates[0] || todayKey;
+      points = dailyTripsMap[targetKey] || [];
+    } else if (period === 'week') {
+      points = availableDates.slice(0, 7).flatMap((d) => dailyTripsMap[d] || []);
+    } else {
+      points = availableDates.flatMap((d) => dailyTripsMap[d] || []);
+    }
+
+    const stats = getFirstAndLastActivity(points);
     return {
-      points: pts,
+      points,
       ...stats,
     };
   };
@@ -161,8 +223,14 @@ export function TrackingProvider({
 
   const value = useMemo(
     () => ({
+      hasCompletedOnboarding,
+      isStorageHydrated,
+      completeOnboarding,
+      resetOnboarding,
       schedule,
+      todayEffectiveSchedule,
       updateSchedule,
+      updateDaySchedule,
       exclusionZones,
       addExclusionZone,
       removeExclusionZone,
@@ -174,21 +242,25 @@ export function TrackingProvider({
       setNotificationsEnabled,
       currentLocation,
       setCurrentLocation,
-      pointsByPeriod,
-      setPointsByPeriod,
+      dailyTripsMap,
+      availableDates,
       getActivitySummary,
       screenSimState,
       setScreenSimState,
       refreshData,
     }),
     [
+      hasCompletedOnboarding,
+      isStorageHydrated,
       schedule,
+      todayEffectiveSchedule,
       exclusionZones,
       isTrackingEnabled,
       trackingStatus,
       notificationsEnabled,
       currentLocation,
-      pointsByPeriod,
+      dailyTripsMap,
+      availableDates,
       screenSimState,
     ]
   );
@@ -199,12 +271,20 @@ export function TrackingProvider({
 export function useTracking() {
   const ctx = useContext(TrackingContext);
   if (!ctx) {
-    // Fallback sécurisé si un composant est rendu isolément en test
-    const fallbackStats = getFirstAndLastActivity(DEMO_POINTS_BY_PERIOD.day);
+    const initialTrips = buildInitialLocalTrips();
+    const dates = Object.keys(initialTrips);
+    const fallbackPoints = initialTrips[dates[0]] || [];
+    const fallbackStats = getFirstAndLastActivity(fallbackPoints);
     return {
-      schedule: { startHour: '08:00', endHour: '20:00', enabled: true },
+      hasCompletedOnboarding: true,
+      isStorageHydrated: true,
+      completeOnboarding: () => {},
+      resetOnboarding: () => {},
+      schedule: DEFAULT_WEEKLY_SCHEDULE,
+      todayEffectiveSchedule: getEffectiveDaySchedule(new Date(), DEFAULT_WEEKLY_SCHEDULE),
       updateSchedule: () => {},
-      exclusionZones: INITIAL_EXCLUSION_ZONES,
+      updateDaySchedule: () => {},
+      exclusionZones: DEFAULT_EXCLUSION_ZONES,
       addExclusionZone: () => {},
       removeExclusionZone: () => {},
       toggleExclusionZone: () => {},
@@ -215,8 +295,9 @@ export function useTracking() {
       setNotificationsEnabled: () => {},
       currentLocation: DEFAULT_CURRENT_LOCATION,
       setCurrentLocation: () => {},
-      pointsByPeriod: DEMO_POINTS_BY_PERIOD,
-      getActivitySummary: () => ({ points: DEMO_POINTS_BY_PERIOD.day, ...fallbackStats }),
+      dailyTripsMap: initialTrips,
+      availableDates: dates,
+      getActivitySummary: () => ({ points: fallbackPoints, ...fallbackStats }),
       screenSimState: { isLoading: false, isError: false, isOffline: false },
       setScreenSimState: () => {},
       refreshData: () => {},
