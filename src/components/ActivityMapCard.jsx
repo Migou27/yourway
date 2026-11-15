@@ -1,9 +1,9 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useRef, useEffect } from 'react';
+import { View, StyleSheet } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
-import { BlurView } from 'expo-blur';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+
+const DEFAULT_DELTA = 0.018;
 
 export default function ActivityMapCard({
   allPoints = [],
@@ -13,34 +13,57 @@ export default function ActivityMapCard({
   currentPosition,
   currentTimeFormatted,
   currentLabel,
-  isPlaying,
 }) {
   const { colors, isDark } = useTheme();
-  const center = currentPosition || firstPoint || { latitude: 48.8606, longitude: 2.3376 };
+  const mapRef = useRef(null);
+
+  const center = currentPosition || lastPoint || firstPoint || {
+    latitude: 48.8606,
+    longitude: 2.3376,
+  };
+
+  useEffect(() => {
+    if (!currentPosition || !mapRef.current) return;
+    if (typeof mapRef.current.animateCamera === 'function') {
+      mapRef.current.animateCamera(
+        {
+          center: {
+            latitude: currentPosition.latitude,
+            longitude: currentPosition.longitude,
+          },
+        },
+        { duration: 90 }
+      );
+    }
+  }, [currentPosition?.latitude, currentPosition?.longitude]);
 
   return (
     <View
-      style={[
-        styles.mapCard,
-        { backgroundColor: colors.card, borderColor: colors.separator },
-      ]}
+      style={styles.fullScreenContainer}
       accessible={true}
-      accessibilityLabel="Carte interactive du tracé avec lecture temporelle"
+      accessibilityLabel="Carte plein écran du Mode Empreintes centrée sur le point actif"
     >
       <MapView
-        style={styles.map}
+        ref={mapRef}
+        style={StyleSheet.absoluteFillObject}
         userInterfaceStyle={isDark ? 'dark' : 'light'}
         initialRegion={{
           latitude: center.latitude,
           longitude: center.longitude,
-          latitudeDelta: 0.055,
-          longitudeDelta: 0.055,
+          latitudeDelta: DEFAULT_DELTA,
+          longitudeDelta: DEFAULT_DELTA,
+        }}
+        region={{
+          latitude: center.latitude,
+          longitude: center.longitude,
+          latitudeDelta: DEFAULT_DELTA,
+          longitudeDelta: DEFAULT_DELTA,
         }}
       >
         {allPoints.length > 1 && (
           <Polyline
             coordinates={allPoints}
-            strokeColor={isDark ? 'rgba(255,255,255,0.22)' : 'rgba(0,122,255,0.22)'}
+            strokeColor={isDark ? 'rgba(255,255,255,0.24)' : 'rgba(0,122,255,0.22)'}
             strokeWidth={4}
           />
         )}
@@ -56,7 +79,7 @@ export default function ActivityMapCard({
         {firstPoint && (
           <Marker
             coordinate={firstPoint}
-            title="Première activité"
+            title="Point de départ"
             pinColor={colors.success}
           />
         )}
@@ -64,7 +87,7 @@ export default function ActivityMapCard({
         {lastPoint && (
           <Marker
             coordinate={lastPoint}
-            title="Dernière activité"
+            title="Point d'arrivée"
             pinColor={colors.primary}
           />
         )}
@@ -74,95 +97,34 @@ export default function ActivityMapCard({
             coordinate={currentPosition}
             title={`Position à ${currentTimeFormatted}`}
             description={currentLabel}
+            anchor={{ x: 0.5, y: 0.5 }}
           >
-            <View style={[styles.cursorOuter, { backgroundColor: colors.primaryLight }]}>
-              <View style={[styles.cursorInner, { backgroundColor: colors.primary }]} />
+            <View style={[styles.cursorHalo, { backgroundColor: colors.primaryLight }]}>
+              <View style={[styles.cursorCore, { backgroundColor: colors.primary }]} />
             </View>
           </Marker>
         )}
       </MapView>
-
-      <BlurView
-        intensity={75}
-        tint={isDark ? 'dark' : 'light'}
-        style={[styles.topHudPill, { borderColor: colors.separator }]}
-      >
-        <View
-          style={[
-            styles.liveDot,
-            { backgroundColor: isPlaying ? colors.success : colors.primary },
-          ]}
-        />
-        <Text style={[styles.hudTime, { color: colors.text }]}>
-          {currentTimeFormatted}
-        </Text>
-        <Text
-          style={[styles.hudLabel, { color: colors.textSecondary }]}
-          numberOfLines={1}
-        >
-          · {currentLabel}
-        </Text>
-      </BlurView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  mapCard: {
-    height: 250,
-    borderRadius: 20,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: 14,
-    position: 'relative',
+  fullScreenContainer: {
+    ...StyleSheet.absoluteFillObject,
   },
-  map: {
-    flex: 1,
-  },
-  topHudPill: {
-    position: 'absolute',
-    top: 12,
-    left: 12,
-    right: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
-    alignItems: 'center',
-    overflow: 'hidden',
-  },
-  liveDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 8,
-  },
-  hudTime: {
-    fontSize: 15,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    marginRight: 6,
-  },
-  hudLabel: {
-    fontSize: 13,
-    fontWeight: '500',
-    flex: 1,
-  },
-  cursorOuter: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+  cursorHalo: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 2,
+    borderWidth: 2.5,
     borderColor: '#FFFFFF',
   },
-  cursorInner: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+  cursorCore: {
+    width: 13,
+    height: 13,
+    borderRadius: 6.5,
   },
 });

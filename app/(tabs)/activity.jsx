@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BlurView } from 'expo-blur';
 import ScreenStateWrapper from '../../src/components/ScreenStateWrapper';
 import ActivityMapCard from '../../src/components/ActivityMapCard';
-import HeroPathScrubber, { SPEED_OPTIONS } from '../../src/components/HeroPathScrubber';
+import HeroPathScrubber from '../../src/components/HeroPathScrubber';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useDailyActivity } from '../../src/hooks/useDailyActivity';
 import { computeReplayFrame } from '../../src/utils/replayEngine';
@@ -21,118 +22,29 @@ export default function ActivityScreen({
   isEmpty: propEmpty,
   isOffline: propOffline,
 }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const [selectedPeriod, setSelectedPeriod] = useState('day');
   const [selectedDateKey, setSelectedDateKey] = useState(null);
   const [progress, setProgress] = useState(1);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [speedIndex, setSpeedIndex] = useState(0);
 
   const { data, status, error, isOffline: hookOffline, refetch } = useDailyActivity(
     selectedPeriod,
     selectedDateKey
   );
   const { summary, availableDates } = data;
-  const playbackSpeed = SPEED_OPTIONS[speedIndex] || 1;
 
   const isLoading = propLoading !== undefined ? propLoading : status === 'loading';
   const isError = propError !== undefined ? propError : status === 'error';
   const isEmpty = propEmpty !== undefined ? propEmpty : status === 'empty';
   const isOffline = propOffline !== undefined ? propOffline : hookOffline;
 
-  useEffect(() => {
-    if (!isPlaying) return undefined;
-    const step = 0.015 * playbackSpeed;
-    const interval = setInterval(() => {
-      setProgress((prev) => {
-        if (prev + step >= 1) {
-          setIsPlaying(false);
-          return 1;
-        }
-        return prev + step;
-      });
-    }, 80);
-    return () => clearInterval(interval);
-  }, [isPlaying, playbackSpeed]);
-
-  const frame = useMemo(() => computeReplayFrame(summary.points, progress), [summary.points, progress]);
-
-  const handleTogglePlay = () => {
-    if (!isPlaying && progress >= 0.99) setProgress(0);
-    setIsPlaying((prev) => !prev);
-  };
-
-  const handleStep = (direction) => {
-    setIsPlaying(false);
-    const totalSegments = Math.max(1, summary.pointCount - 1);
-    const nextIdx = Math.max(0, Math.min(totalSegments, frame.currentIndex + direction));
-    setProgress(nextIdx / totalSegments);
-  };
+  const frame = useMemo(
+    () => computeReplayFrame(summary.points, progress),
+    [summary.points, progress]
+  );
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={styles.topHeader}>
-        <Text style={[styles.largeTitle, { color: colors.text }]} accessibilityRole="header">Mon activité</Text>
-        <View
-          style={[styles.segmentedControl, { backgroundColor: colors.surfaceSecondary }]}
-          accessible={true}
-          accessibilityRole="tablist"
-          accessibilityLabel="Sélecteur de période Jour, Semaine ou Mois"
-        >
-          {PERIOD_OPTIONS.map((option) => {
-            const isSelected = selectedPeriod === option.key;
-            return (
-              <Pressable
-                key={option.key}
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  setIsPlaying(false);
-                  setSelectedPeriod(option.key);
-                  setProgress(1);
-                }}
-                accessible={true}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isSelected }}
-                accessibilityLabel={`Afficher l'activité par ${option.label}`}
-                testID={`period-selector-${option.key}`}
-                style={[styles.segmentButton, isSelected && { backgroundColor: colors.card }]}
-              >
-                <Text style={[styles.segmentText, { color: isSelected ? colors.primary : colors.textSecondary, fontWeight: isSelected ? '700' : '500' }]}>
-                  {option.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {selectedPeriod === 'day' && availableDates.length > 1 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.daysRow}>
-            {availableDates.map((dateStr, idx) => {
-              const activeDate = selectedDateKey || availableDates[0];
-              const isSelected = activeDate === dateStr;
-              const label = idx === 0 ? `Aujourd’hui (${dateStr.slice(5)})` : idx === 1 ? `Hier (${dateStr.slice(5)})` : dateStr;
-              return (
-                <Pressable
-                  key={dateStr}
-                  onPress={() => {
-                    triggerSelectionHaptic();
-                    setIsPlaying(false);
-                    setSelectedDateKey(dateStr);
-                    setProgress(1);
-                  }}
-                  accessible={true}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Sélectionner le jour ${label}`}
-                  style={[styles.dayChip, { backgroundColor: isSelected ? colors.primary : colors.card, borderColor: colors.separator }]}
-                >
-                  <Text style={[styles.dayChipText, { color: isSelected ? '#FFFFFF' : colors.text }]}>{label}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        )}
-      </View>
-
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScreenStateWrapper
         isLoading={isLoading}
         isError={isError}
@@ -142,7 +54,7 @@ export default function ActivityScreen({
         emptyMessage="Aucun parcours enregistré sur cette période."
         onRetry={refetch}
       >
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <View style={styles.mapStage}>
           <ActivityMapCard
             allPoints={summary.points}
             traversedPoints={frame.traversedPoints}
@@ -151,59 +63,116 @@ export default function ActivityScreen({
             currentPosition={frame.currentPosition}
             currentTimeFormatted={frame.currentTimeFormatted}
             currentLabel={frame.currentLabel}
-            isPlaying={isPlaying}
           />
-          <HeroPathScrubber
-            progress={progress}
-            onSeek={(ratio) => { setIsPlaying(false); setProgress(ratio); }}
-            isPlaying={isPlaying}
-            onTogglePlay={handleTogglePlay}
-            playbackSpeed={playbackSpeed}
-            onCycleSpeed={() => setSpeedIndex((prev) => (prev + 1) % SPEED_OPTIONS.length)}
-            onStepBack={() => handleStep(-1)}
-            onStepForward={() => handleStep(1)}
-            firstActivityTime={summary.firstActivityTime}
-            lastActivityTime={summary.lastActivityTime}
-            currentTimeFormatted={frame.currentTimeFormatted}
-            cumulativeDistanceKm={frame.cumulativeDistanceKm}
-            totalDistanceKm={summary.totalDistanceKm}
-            pointCount={summary.pointCount}
-            currentIndex={frame.currentIndex}
-          />
-          <View style={[styles.summaryGrid, { backgroundColor: colors.card, borderColor: colors.separator }]}>
-            <View style={styles.summaryCol}>
-              <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Première activité</Text>
-              <Text style={[styles.summaryValue, { color: colors.text }]}>{summary.firstActivityTime || '--:--'}</Text>
-            </View>
-            <View style={[styles.summaryCol, styles.summaryColBorder, { borderColor: colors.separator }]}>
-              <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Dernière activité</Text>
-              <Text style={[styles.summaryValue, { color: colors.text }]}>{summary.lastActivityTime || '--:--'}</Text>
-            </View>
-            <View style={styles.summaryCol}>
-              <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Distance totale parcourue</Text>
-              <Text style={[styles.summaryValue, { color: colors.primary }]}>{summary.totalDistanceKm} km</Text>
-            </View>
+
+          <SafeAreaView pointerEvents="box-none" style={styles.topOverlaySafe} edges={['top']}>
+            <BlurView
+              intensity={80}
+              tint={isDark ? 'dark' : 'light'}
+              style={[
+                styles.topFloatingMenu,
+                {
+                  borderColor: colors.separator,
+                  backgroundColor: isDark ? 'rgba(28,28,30,0.74)' : 'rgba(255,255,255,0.80)',
+                },
+              ]}
+            >
+              <View style={styles.headerRow}>
+                <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+                  Mon activité
+                </Text>
+                <View
+                  style={[styles.segmentedControl, { backgroundColor: colors.surfaceSecondary }]}
+                  accessible={true}
+                  accessibilityRole="tablist"
+                  accessibilityLabel="Sélecteur de période Jour, Semaine ou Mois"
+                >
+                  {PERIOD_OPTIONS.map((option) => {
+                    const isSelected = selectedPeriod === option.key;
+                    return (
+                      <Pressable
+                        key={option.key}
+                        onPress={() => {
+                          triggerSelectionHaptic();
+                          setSelectedPeriod(option.key);
+                          setProgress(1);
+                        }}
+                        accessible={true}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSelected }}
+                        accessibilityLabel={`Afficher l'activité par ${option.label}`}
+                        testID={`period-selector-${option.key}`}
+                        style={[styles.segmentButton, isSelected && { backgroundColor: colors.card }]}
+                      >
+                        <Text style={[styles.segmentText, { color: isSelected ? colors.primary : colors.textSecondary, fontWeight: isSelected ? '700' : '500' }]}>
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {selectedPeriod === 'day' && availableDates.length > 1 && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.daysRow}>
+                  {availableDates.map((dateStr, idx) => {
+                    const activeDate = selectedDateKey || availableDates[0];
+                    const isSelected = activeDate === dateStr;
+                    const label = idx === 0 ? `Aujourd’hui (${dateStr.slice(5)})` : idx === 1 ? `Hier (${dateStr.slice(5)})` : dateStr;
+                    return (
+                      <Pressable
+                        key={dateStr}
+                        onPress={() => {
+                          triggerSelectionHaptic();
+                          setSelectedDateKey(dateStr);
+                          setProgress(1);
+                        }}
+                        accessible={true}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Sélectionner le jour ${label}`}
+                        style={[styles.dayChip, { backgroundColor: isSelected ? colors.primary : colors.surfaceSecondary, borderColor: colors.separator }]}
+                      >
+                        <Text style={[styles.dayChipText, { color: isSelected ? '#FFFFFF' : colors.text }]}>{label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              )}
+            </BlurView>
+          </SafeAreaView>
+
+          <View pointerEvents="box-none" style={styles.bottomFloatingWrap}>
+            <HeroPathScrubber
+              progress={progress}
+              onSeek={(ratio) => setProgress(ratio)}
+              firstActivityTime={summary.firstActivityTime}
+              lastActivityTime={summary.lastActivityTime}
+              currentTimeFormatted={frame.currentTimeFormatted}
+              currentLabel={frame.currentLabel}
+              cumulativeDistanceKm={frame.cumulativeDistanceKm}
+              totalDistanceKm={summary.totalDistanceKm}
+              pointCount={summary.pointCount}
+              currentIndex={frame.currentIndex}
+            />
           </View>
-        </ScrollView>
+        </View>
       </ScreenStateWrapper>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1 },
-  topHeader: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
-  largeTitle: { fontSize: 34, fontWeight: '700', letterSpacing: -0.4, marginBottom: 10 },
-  segmentedControl: { flexDirection: 'row', borderRadius: 12, borderCurve: 'continuous', padding: 3 },
-  segmentButton: { flex: 1, minHeight: 40, borderRadius: 9, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
-  segmentText: { fontSize: 14 },
+  screen: { flex: 1 },
+  mapStage: { flex: 1, position: 'relative' },
+  topOverlaySafe: { position: 'absolute', top: 0, left: 12, right: 12 },
+  topFloatingMenu: { marginTop: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 22, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  title: { fontSize: 20, fontWeight: '700', letterSpacing: -0.4 },
+  segmentedControl: { flex: 1, flexDirection: 'row', borderRadius: 11, borderCurve: 'continuous', padding: 3 },
+  segmentButton: { flex: 1, minHeight: 36, borderRadius: 8, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
+  segmentText: { fontSize: 13 },
   daysRow: { gap: 8, paddingTop: 10 },
-  dayChip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', alignItems: 'center' },
-  dayChipText: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  scrollContent: { paddingHorizontal: 16, paddingBottom: 28 },
-  summaryGrid: { flexDirection: 'row', borderRadius: 16, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, paddingVertical: 14 },
-  summaryCol: { flex: 1, alignItems: 'center', paddingHorizontal: 6 },
-  summaryColBorder: { borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth },
-  summaryLabel: { fontSize: 11, textAlign: 'center', marginBottom: 4 },
-  summaryValue: { fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  dayChip: { minHeight: 34, paddingHorizontal: 12, borderRadius: 17, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', alignItems: 'center' },
+  dayChipText: { fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  bottomFloatingWrap: { position: 'absolute', left: 12, right: 12, bottom: 12 },
 });
