@@ -9,7 +9,7 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.yourway.app",
+      "bundleIdentifier": "com.miguelfenerol.yourway",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "YourWay utilise votre position pour afficher la carte et suivre vos déplacements pendant votre plage horaire active.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "YourWay utilise votre position en arrière-plan pour tracer automatiquement vos parcours dans le respect de vos horaires et zones d'exclusion.",
@@ -38,12 +38,6 @@
           "locationAlwaysAndWhenInUsePermission": "Autoriser YourWay à accéder à votre position en arrière-plan pour enregistrer automatiquement vos trajets pendant vos heures actives.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true
-        }
-      ],
-      [
-        "expo-notifications",
-        {
-          "color": "#007AFF"
         }
       ]
     ]
