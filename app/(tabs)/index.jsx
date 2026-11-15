@@ -42,7 +42,6 @@ export default function HomeScreen({
     isTrackingEnabled,
     trackingStatus,
     currentLocation,
-    isAuthenticated,
   } = data;
 
   const statusMeta = {
@@ -69,14 +68,9 @@ export default function HomeScreen({
       >
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.headerRow}>
-            <View>
-              <Text style={[styles.largeTitle, { color: colors.text }]} accessibilityRole="header">
-                YourWay
-              </Text>
-              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-                {todaySchedule.dayLabel} · {scheduleText}
-              </Text>
-            </View>
+            <Text style={[styles.largeTitle, { color: colors.text }]} accessibilityRole="header">
+              YourWay
+            </Text>
 
             <Pressable
               onPress={() => {
@@ -92,14 +86,13 @@ export default function HomeScreen({
                 styles.trackingToggleBtn,
                 {
                   backgroundColor: isTrackingEnabled ? colors.primary : colors.surfaceSecondary,
-                  opacity: pressed ? 0.7 : 1,
-                  transform: [{ scale: pressed ? 0.98 : 1 }],
+                  opacity: pressed ? 0.75 : 1,
                 },
               ]}
             >
               <Ionicons
                 name={isTrackingEnabled ? 'locate' : 'pause'}
-                size={16}
+                size={15}
                 color={isTrackingEnabled ? '#FFFFFF' : colors.text}
               />
               <Text style={[styles.trackingToggleText, { color: isTrackingEnabled ? '#FFFFFF' : colors.text }]}>
@@ -107,29 +100,6 @@ export default function HomeScreen({
               </Text>
             </Pressable>
           </View>
-
-          <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">
-            RÉSUMÉ DE LA JOURNÉE
-          </Text>
-
-          <View style={styles.metricsRow}>
-            <View style={[styles.metricHeroCard, { backgroundColor: colors.card, borderColor: colors.separator }]}>
-              <Text style={[styles.metricHeroValue, { color: colors.text }]}>{summary.totalDistanceKm} km</Text>
-              <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Distance du jour</Text>
-            </View>
-            <View style={[styles.metricCard, { backgroundColor: colors.card, borderColor: colors.separator }]}>
-              <Text style={[styles.metricTimeValue, { color: colors.text }]}>{summary.firstActivityTime || '--:--'}</Text>
-              <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Première activité</Text>
-            </View>
-            <View style={[styles.metricCard, { backgroundColor: colors.card, borderColor: colors.separator }]}>
-              <Text style={[styles.metricTimeValue, { color: colors.text }]}>{summary.lastActivityTime || '--:--'}</Text>
-              <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Dernière activité</Text>
-            </View>
-          </View>
-
-          <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">
-            APERÇU DU TRACÉ DU JOUR
-          </Text>
 
           <HomeMiniMapCard
             currentLocation={currentLocation}
@@ -141,15 +111,25 @@ export default function HomeScreen({
             onOpenReplay={() => router.push('/(tabs)/activity')}
           />
 
+          <View style={[styles.metricsCard, { backgroundColor: colors.card, borderColor: colors.separator }]}>
+            <View style={styles.metricCol}>
+              <Text style={[styles.metricValue, { color: colors.primary }]}>{summary.totalDistanceKm} km</Text>
+              <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Aujourd’hui</Text>
+            </View>
+            <View style={[styles.metricCol, styles.metricDivider, { borderColor: colors.separator }]}>
+              <Text style={[styles.metricValue, { color: colors.text }]}>{summary.firstActivityTime || '--:--'}</Text>
+              <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Première activité</Text>
+            </View>
+            <View style={styles.metricCol}>
+              <Text style={[styles.metricValue, { color: colors.text }]}>{summary.lastActivityTime || '--:--'}</Text>
+              <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Dernière activité</Text>
+            </View>
+          </View>
+
           <HomeConfigSummary
             todaySchedule={todaySchedule}
             activeZonesCount={activeZonesCount}
-            pointCount={summary.pointCount}
-            isAuthenticated={isAuthenticated}
             onNavigateRules={() => router.push('/(tabs)/rules')}
-            onNavigateActivity={() => router.push('/(tabs)/activity')}
-            onNavigateSettings={() => router.push('/(tabs)/settings')}
-            onOpenOnboarding={() => router.push('/onboarding')}
           />
         </ScrollView>
       </ScreenStateWrapper>
@@ -159,17 +139,21 @@ export default function HomeScreen({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
-  scrollContent: { paddingHorizontal: 16, paddingBottom: 28 },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, marginBottom: 18 },
+  scrollContent: { paddingHorizontal: 16, paddingBottom: 24 },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, marginBottom: 14 },
   largeTitle: { fontSize: 34, fontWeight: '700', letterSpacing: -0.4 },
-  subtitle: { fontSize: 13, marginTop: 2, fontVariant: ['tabular-nums'] },
-  trackingToggleBtn: { minHeight: 44, minWidth: 108, paddingHorizontal: 14, borderRadius: 22, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  trackingToggleBtn: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 6 },
   trackingToggleText: { fontSize: 14, fontWeight: '600' },
-  sectionHeader: { fontSize: 13, fontWeight: '500', letterSpacing: 0.4, marginBottom: 8, marginLeft: 4 },
-  metricsRow: { flexDirection: 'row', gap: 10, marginBottom: 20 },
-  metricHeroCard: { flex: 1.25, padding: 14, borderRadius: 16, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, justifyContent: 'space-between' },
-  metricCard: { flex: 1, padding: 14, borderRadius: 16, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, justifyContent: 'space-between' },
-  metricHeroValue: { fontSize: 26, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
-  metricTimeValue: { fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.4 },
-  metricLabel: { fontSize: 12, marginTop: 6 },
+  metricsCard: {
+    flexDirection: 'row',
+    borderRadius: 18,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 14,
+    marginBottom: 14,
+  },
+  metricCol: { flex: 1, alignItems: 'center', paddingHorizontal: 6 },
+  metricDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth },
+  metricValue: { fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.4 },
+  metricLabel: { fontSize: 12, marginTop: 4 },
 });

@@ -19,10 +19,7 @@ export default function HomeMiniMapCard({
 
   return (
     <View
-      style={[
-        styles.cardContainer,
-        { backgroundColor: colors.card, borderColor: colors.separator },
-      ]}
+      style={[styles.cardContainer, { backgroundColor: colors.card, borderColor: colors.separator }]}
       accessible={true}
       accessibilityLabel="Mini-carte du tracé d’aujourd’hui"
     >
@@ -33,21 +30,13 @@ export default function HomeMiniMapCard({
           initialRegion={{
             latitude: currentLocation.latitude,
             longitude: currentLocation.longitude,
-            latitudeDelta: 0.042,
-            longitudeDelta: 0.042,
+            latitudeDelta: 0.038,
+            longitudeDelta: 0.038,
           }}
         >
-          <Marker
-            coordinate={currentLocation}
-            title="Position actuelle"
-            description={scheduleText}
-          />
+          <Marker coordinate={currentLocation} title="Position actuelle" description={scheduleText} />
           {points.length > 1 && (
-            <Polyline
-              coordinates={points}
-              strokeColor={colors.mapPolyline}
-              strokeWidth={4}
-            />
+            <Polyline coordinates={points} strokeColor={colors.mapPolyline} strokeWidth={4} />
           )}
           {exclusionZones
             .filter((z) => z.enabled !== false)
@@ -69,10 +58,7 @@ export default function HomeMiniMapCard({
           style={[styles.floatingPill, { borderColor: colors.separator }]}
         >
           <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-          <Text
-            style={[styles.pillText, { color: colors.text }]}
-            numberOfLines={1}
-          >
+          <Text style={[styles.pillText, { color: colors.text }]} numberOfLines={1}>
             {statusLabel} · {scheduleText}
           </Text>
         </BlurView>
@@ -85,31 +71,22 @@ export default function HomeMiniMapCard({
         }}
         accessible={true}
         accessibilityRole="button"
-        accessibilityLabel="Ouvrir le lecteur temporel et rejouer le tracé du jour"
+        accessibilityLabel="Ouvrir le Mode Empreintes en plein écran"
         testID="home-open-replay-btn"
         style={({ pressed }) => [
           styles.replayFooterBtn,
-          {
-            backgroundColor: colors.card,
-            borderTopColor: colors.separator,
-            opacity: pressed ? 0.7 : 1,
-          },
+          { backgroundColor: colors.card, borderTopColor: colors.separator, opacity: pressed ? 0.7 : 1 },
         ]}
       >
         <View style={styles.replayLeft}>
           <View style={[styles.replayIconBox, { backgroundColor: colors.primaryLight }]}>
-            <Ionicons name="play" size={16} color={colors.primary} />
+            <Ionicons name="footsteps-outline" size={17} color={colors.primary} />
           </View>
-          <View>
-            <Text style={[styles.replayTitle, { color: colors.text }]}>
-              Rejouer le tracé du jour
-            </Text>
-            <Text style={[styles.replaySubtitle, { color: colors.textSecondary }]}>
-              Lecture automatique & barre de défilement horaire
-            </Text>
-          </View>
+          <Text style={[styles.replayTitle, { color: colors.text }]}>
+            Ouvrir le Mode Empreintes
+          </Text>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        <Ionicons name="chevron-forward" size={17} color={colors.textMuted} />
       </Pressable>
     </View>
   );
@@ -117,20 +94,18 @@ export default function HomeMiniMapCard({
 
 const styles = StyleSheet.create({
   cardContainer: {
-    borderRadius: 20,
+    borderRadius: 22,
     borderCurve: 'continuous',
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: 22,
+    marginBottom: 14,
   },
   mapWrapper: {
-    height: 210,
+    height: 250,
     width: '100%',
     position: 'relative',
   },
-  map: {
-    flex: 1,
-  },
+  map: { flex: 1 },
   floatingPill: {
     position: 'absolute',
     top: 12,
@@ -146,47 +121,24 @@ const styles = StyleSheet.create({
     gap: 8,
     overflow: 'hidden',
   },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  pillText: {
-    fontSize: 13,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    flex: 1,
-  },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  pillText: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'], flex: 1 },
   replayFooterBtn: {
-    minHeight: 56,
+    minHeight: 50,
     paddingHorizontal: 14,
-    paddingVertical: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  replayLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
+  replayLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   replayIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 32,
+    height: 32,
+    borderRadius: 9,
     borderCurve: 'continuous',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  replayTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    letterSpacing: -0.3,
-  },
-  replaySubtitle: {
-    fontSize: 12,
-    marginTop: 1,
-  },
+  replayTitle: { fontSize: 15, fontWeight: '600', letterSpacing: -0.3 },
 });
