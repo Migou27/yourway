@@ -5,24 +5,25 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
 import { I18nProvider } from '../src/context/I18nContext';
-import { AuthProvider, useAuth } from '../src/context/AuthContext';
-import { TrackingProvider } from '../src/context/TrackingContext';
+import { AuthProvider } from '../src/context/AuthContext';
+import { TrackingProvider, useTracking } from '../src/context/TrackingContext';
 
 function RootNavigation() {
-  const { isAuthenticated } = useAuth();
+  const { hasCompletedOnboarding, isStorageHydrated } = useTracking();
   const { colors } = useTheme();
   const segments = useSegments();
   const router = useRouter();
 
   useEffect(() => {
-    const inAuthGroup = segments[0] === '(auth)';
-
-    if (!isAuthenticated && !inAuthGroup) {
-      router.replace('/(auth)/login');
-    } else if (isAuthenticated && inAuthGroup) {
-      router.replace('/(tabs)');
+    if (!isStorageHydrated) {
+      return;
     }
-  }, [isAuthenticated, segments]);
+    const currentRoute = segments[0];
+
+    if (!hasCompletedOnboarding && currentRoute !== 'onboarding') {
+      router.replace('/onboarding');
+    }
+  }, [hasCompletedOnboarding, isStorageHydrated, segments]);
 
   return (
     <>
@@ -33,8 +34,21 @@ function RootNavigation() {
           contentStyle: { backgroundColor: colors.background },
         }}
       >
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="onboarding"
+          options={{
+            headerShown: false,
+            presentation: 'fullScreenModal',
+          }}
+        />
+        <Stack.Screen
+          name="(auth)"
+          options={{
+            headerShown: false,
+            presentation: 'modal',
+          }}
+        />
       </Stack>
     </>
   );
