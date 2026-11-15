@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Switch, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -9,7 +9,7 @@ import { useAuth } from '../../src/context/AuthContext';
 import { useTracking } from '../../src/context/TrackingContext';
 import { useI18n } from '../../src/context/I18nContext';
 import { sendLocalTrackingNotification } from '../../src/services/notificationService';
-import { triggerLightHaptic, triggerSelectionHaptic } from '../../src/utils/haptics';
+import { triggerLightHaptic, triggerSelectionHaptic, triggerSuccessHaptic, triggerWarningHaptic } from '../../src/utils/haptics';
 
 const SIM_STATES = [
   { label: 'Nominal', state: { isLoading: false, isError: false, isOffline: false } },
@@ -21,25 +21,57 @@ const SIM_STATES = [
 export default function SettingsScreen() {
   const { colors, isDark, toggleTheme } = useTheme();
   const { user, isAuthenticated, signInWithDemo, signOut, deleteAccount } = useAuth();
-  const { notificationsEnabled, setNotificationsEnabled, schedule, exclusionZones, setScreenSimState } = useTracking();
+  const { isMockDataEnabled, loadMockData, clearMockData, notificationsEnabled, setNotificationsEnabled, setScreenSimState } = useTracking();
   const { language, setLanguage } = useI18n();
   const router = useRouter();
+  const [mockBanner, setMockBanner] = useState('');
 
   const handleDeleteAccount = () => {
-    Alert.alert(
-      'Supprimer définitivement le compte',
-      'Cette action est irréversible. Toutes vos données Cloud seront supprimées conformément au RGPD.',
-      [
-        { text: 'Annuler', style: 'cancel' },
-        { text: 'Supprimer', style: 'destructive', onPress: () => deleteAccount() },
-      ]
-    );
+    Alert.alert('Supprimer définitivement le compte', 'Cette action est irréversible. Toutes vos données Cloud seront supprimées conformément au RGPD.', [
+      { text: 'Annuler', style: 'cancel' },
+      { text: 'Supprimer', style: 'destructive', onPress: () => deleteAccount() },
+    ]);
+  };
+
+  const handleToggleMockData = async (enabled) => {
+    if (enabled) {
+      triggerSuccessHaptic();
+      await loadMockData();
+      setMockBanner('Mock Data chargée (3 jours de tracés GPS à Paris).');
+    } else {
+      triggerWarningHaptic();
+      await clearMockData();
+      setMockBanner('Tracés de démonstration vidés.');
+    }
   };
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <Text style={[styles.largeTitle, { color: colors.text }]} accessibilityRole="header">Paramètres</Text>
+
+        <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">DONNÉES DE TEST (MOCK DATA)</Text>
+        <View style={[styles.groupedCard, { backgroundColor: colors.card, borderColor: colors.separator }]}>
+          <View style={styles.row}>
+            <View style={styles.rowLeft}>
+              <Ionicons name="flask-outline" size={20} color={colors.primary} />
+              <View style={styles.flexOne}>
+                <Text style={[styles.rowTitle, { color: colors.text }]}>Charger la Mock Data</Text>
+                <Text style={[styles.rowSubtitle, { color: colors.textSecondary }]}>Parcours complets (Aujourd’hui, Hier, Avant-hier)</Text>
+              </View>
+            </View>
+            <Switch
+              value={Boolean(isMockDataEnabled)}
+              onValueChange={handleToggleMockData}
+              trackColor={{ false: colors.border, true: colors.primary }}
+              accessible={true}
+              accessibilityRole="switch"
+              accessibilityLabel="Activer ou désactiver les données de démonstration"
+              testID="mock-data-switch"
+            />
+          </View>
+          {Boolean(mockBanner) && <Text style={[styles.mockFeedback, { color: colors.primary }]}>{mockBanner}</Text>}
+        </View>
 
         <CloudAccountSection
           user={user}
@@ -51,9 +83,7 @@ export default function SettingsScreen() {
           onDeleteAccount={handleDeleteAccount}
         />
 
-        <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">
-          APPARENCE & LANGUE
-        </Text>
+        <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">APPARENCE & LANGUE</Text>
         <View style={[styles.groupedCard, { backgroundColor: colors.card, borderColor: colors.separator }]}>
           <View style={styles.row}>
             <View style={styles.rowLeft}>
@@ -70,13 +100,11 @@ export default function SettingsScreen() {
               testID="dark-mode-switch"
             />
           </View>
-
           <View style={[styles.insetSeparator, { backgroundColor: colors.separator }]} />
-
           <View style={styles.row}>
             <View style={styles.rowLeft}>
               <Ionicons name="language-outline" size={20} color={colors.primary} />
-              <Text style={[styles.rowTitle, { color: colors.text }]}>Langue de l’application</Text>
+              <Text style={[styles.rowTitle, { color: colors.text }]}>Langue</Text>
             </View>
             <Pressable
               onPress={() => { triggerSelectionHaptic(); setLanguage(language === 'fr' ? 'en' : 'fr'); }}
@@ -86,16 +114,12 @@ export default function SettingsScreen() {
               testID="language-toggle-button"
               style={({ pressed }) => [styles.langChip, { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.7 : 1 }]}
             >
-              <Text style={[styles.langChipText, { color: colors.text }]}>
-                {language === 'fr' ? 'Français (FR)' : 'English (EN)'}
-              </Text>
+              <Text style={[styles.langChipText, { color: colors.text }]}>{language === 'fr' ? 'Français (FR)' : 'English (EN)'}</Text>
             </Pressable>
           </View>
         </View>
 
-        <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">
-          AUTORISATIONS & SUIVI NATIF (IOS)
-        </Text>
+        <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">AUTORISATIONS & SUIVI NATIF (IOS)</Text>
         <View style={[styles.groupedCard, { backgroundColor: colors.card, borderColor: colors.separator }]}>
           <View style={styles.row}>
             <View style={styles.rowLeft}>
@@ -107,7 +131,7 @@ export default function SettingsScreen() {
               onValueChange={(val) => {
                 triggerLightHaptic();
                 setNotificationsEnabled(val);
-                if (val) sendLocalTrackingNotification('Notifications YourWay activées', 'Alertes de plage horaire et de zones de non-suivi actives.');
+                if (val) sendLocalTrackingNotification('Notifications YourWay activées', 'Alertes de suivi actives.');
               }}
               trackColor={{ false: colors.border, true: colors.primary }}
               accessible={true}
@@ -116,30 +140,7 @@ export default function SettingsScreen() {
               testID="notifications-switch"
             />
           </View>
-
           <View style={[styles.insetSeparator, { backgroundColor: colors.separator }]} />
-
-          <Pressable
-            onPress={() => { triggerSelectionHaptic(); router.push('/(tabs)/rules'); }}
-            accessible={true}
-            accessibilityRole="button"
-            accessibilityLabel="Configurer la plage horaire et les zones de non-suivi"
-            style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
-          >
-            <View style={styles.rowLeft}>
-              <Ionicons name="location-outline" size={20} color={colors.success} />
-              <View>
-                <Text style={[styles.rowTitle, { color: colors.text }]}>Plages & Zones de non-suivi</Text>
-                <Text style={[styles.rowSubtitle, { color: colors.textSecondary }]}>
-                  {schedule.startHour}–{schedule.endHour} · {exclusionZones.length} zones configurées
-                </Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          </Pressable>
-
-          <View style={[styles.insetSeparator, { backgroundColor: colors.separator }]} />
-
           <Pressable
             onPress={() => { triggerSelectionHaptic(); router.push('/onboarding'); }}
             accessible={true}
@@ -155,9 +156,7 @@ export default function SettingsScreen() {
           </Pressable>
         </View>
 
-        <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">
-          SIMULATEUR DES 5 ÉTATS D’ÉCRAN (SOUTENANCE)
-        </Text>
+        <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">SIMULATEUR DES ÉTATS D’ÉCRAN</Text>
         <View style={[styles.simCard, { backgroundColor: colors.card, borderColor: colors.separator }]}>
           <View style={styles.simRow}>
             {SIM_STATES.map((item) => (
@@ -181,14 +180,16 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
+  flexOne: { flex: 1 },
   scrollContent: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 36 },
   largeTitle: { fontSize: 34, fontWeight: '700', letterSpacing: -0.4, marginBottom: 16 },
   sectionHeader: { fontSize: 13, fontWeight: '500', letterSpacing: 0.4, marginBottom: 8, marginLeft: 4 },
   groupedCard: { borderRadius: 16, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', marginBottom: 18 },
   row: { minHeight: 54, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  rowLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  rowLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, paddingRight: 8 },
   rowTitle: { fontSize: 16, fontWeight: '500', letterSpacing: -0.3 },
   rowSubtitle: { fontSize: 12, marginTop: 2, fontVariant: ['tabular-nums'] },
+  mockFeedback: { fontSize: 12, fontWeight: '600', paddingHorizontal: 14, paddingBottom: 10 },
   insetSeparator: { height: StyleSheet.hairlineWidth, marginLeft: 46 },
   langChip: { minHeight: 40, paddingHorizontal: 12, borderRadius: 10, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
   langChipText: { fontSize: 13, fontWeight: '600' },

@@ -5,7 +5,7 @@ export const STORAGE_KEYS = {
   WEEKLY_SCHEDULE: '@yourway_weekly_schedule_v1',
   EXCLUSION_ZONES: '@yourway_exclusion_zones_v1',
   DAILY_TRIPS_MAP: '@yourway_daily_trips_map_v1',
-  PERMISSIONS_STATE: '@yourway_permissions_state_v1',
+  MOCK_DATA_ENABLED: '@yourway_mock_data_enabled_v1',
 };
 
 export const DEFAULT_WEEKLY_SCHEDULE = {
@@ -42,10 +42,6 @@ export const DEFAULT_EXCLUSION_ZONES = [
   },
 ];
 
-/**
- * Génère un jeu de données local détaillé (heure par heure) pour aujourd'hui et les jours récents
- * afin que le mode Replay ("Hero's Path") soit immédiatement testable en mode Local-First.
- */
 export function buildInitialLocalTrips() {
   const todayKey = new Date().toISOString().slice(0, 10);
   const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
@@ -82,31 +78,33 @@ export function buildInitialLocalTrips() {
 
 export async function loadLocalAppState() {
   try {
-    const [onboardingRaw, scheduleRaw, zonesRaw, tripsRaw] = await Promise.all([
+    const [onboardingRaw, scheduleRaw, zonesRaw, tripsRaw, mockEnabledRaw] = await Promise.all([
       AsyncStorage.getItem(STORAGE_KEYS.ONBOARDING_DONE),
       AsyncStorage.getItem(STORAGE_KEYS.WEEKLY_SCHEDULE),
       AsyncStorage.getItem(STORAGE_KEYS.EXCLUSION_ZONES),
       AsyncStorage.getItem(STORAGE_KEYS.DAILY_TRIPS_MAP),
+      AsyncStorage.getItem(STORAGE_KEYS.MOCK_DATA_ENABLED),
     ]);
 
-    const hasCompletedOnboarding = onboardingRaw === 'true';
+    const hasCompletedOnboarding = onboardingRaw !== 'false';
+    const isMockDataEnabled = mockEnabledRaw !== 'false';
     const schedule = scheduleRaw ? JSON.parse(scheduleRaw) : DEFAULT_WEEKLY_SCHEDULE;
     const exclusionZones = zonesRaw ? JSON.parse(zonesRaw) : DEFAULT_EXCLUSION_ZONES;
-    const dailyTripsMap = tripsRaw ? JSON.parse(tripsRaw) : buildInitialLocalTrips();
-
-    if (!tripsRaw) {
-      await AsyncStorage.setItem(STORAGE_KEYS.DAILY_TRIPS_MAP, JSON.stringify(dailyTripsMap));
-    }
+    const parsedTrips = tripsRaw ? JSON.parse(tripsRaw) : null;
+    const hasTrips = parsedTrips && Object.keys(parsedTrips).length > 0;
+    const dailyTripsMap = hasTrips ? parsedTrips : isMockDataEnabled ? buildInitialLocalTrips() : {};
 
     return {
       hasCompletedOnboarding,
+      isMockDataEnabled,
       schedule,
       exclusionZones,
       dailyTripsMap,
     };
   } catch (_err) {
     return {
-      hasCompletedOnboarding: false,
+      hasCompletedOnboarding: true,
+      isMockDataEnabled: true,
       schedule: DEFAULT_WEEKLY_SCHEDULE,
       exclusionZones: DEFAULT_EXCLUSION_ZONES,
       dailyTripsMap: buildInitialLocalTrips(),
@@ -117,31 +115,26 @@ export async function loadLocalAppState() {
 export async function saveOnboardingDone(done = true) {
   try {
     await AsyncStorage.setItem(STORAGE_KEYS.ONBOARDING_DONE, done ? 'true' : 'false');
-  } catch (_err) {
-    // Persistance locale best-effort
-  }
+  } catch (_err) {}
 }
 
 export async function saveLocalSchedule(schedule) {
   try {
     await AsyncStorage.setItem(STORAGE_KEYS.WEEKLY_SCHEDULE, JSON.stringify(schedule));
-  } catch (_err) {
-    // Persistance locale best-effort
-  }
+  } catch (_err) {}
 }
 
 export async function saveLocalExclusionZones(zones) {
   try {
     await AsyncStorage.setItem(STORAGE_KEYS.EXCLUSION_ZONES, JSON.stringify(zones));
-  } catch (_err) {
-    // Persistance locale best-effort
-  }
+  } catch (_err) {}
 }
 
-export async function saveLocalDailyTripsMap(dailyTripsMap) {
+export async function saveLocalDailyTripsMap(dailyTripsMap, isMock = true) {
   try {
-    await AsyncStorage.setItem(STORAGE_KEYS.DAILY_TRIPS_MAP, JSON.stringify(dailyTripsMap));
-  } catch (_err) {
-    // Persistance locale best-effort
-  }
+    await Promise.all([
+      AsyncStorage.setItem(STORAGE_KEYS.DAILY_TRIPS_MAP, JSON.stringify(dailyTripsMap)),
+      AsyncStorage.setItem(STORAGE_KEYS.MOCK_DATA_ENABLED, isMock ? 'true' : 'false'),
+    ]);
+  } catch (_err) {}
 }
