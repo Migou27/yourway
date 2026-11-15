@@ -11,6 +11,7 @@ export default function ActivityMapCard({
   firstPoint,
   lastPoint,
   currentPosition,
+  currentLocation,
   currentTimeFormatted,
   currentLabel,
 }) {
@@ -18,41 +19,42 @@ export default function ActivityMapCard({
   const { height: windowHeight } = useWindowDimensions();
   const mapRef = useRef(null);
 
-  const center = currentPosition || lastPoint || firstPoint || {
+  const center = currentPosition || lastPoint || firstPoint || currentLocation || {
     latitude: 48.8566,
     longitude: 2.3522,
   };
 
   useEffect(() => {
-    if (!currentPosition || !mapRef.current) return;
+    if (!center || !mapRef.current) return;
     if (typeof mapRef.current.animateToRegion === 'function') {
       mapRef.current.animateToRegion(
         {
-          latitude: currentPosition.latitude,
-          longitude: currentPosition.longitude,
+          latitude: center.latitude,
+          longitude: center.longitude,
           latitudeDelta: DEFAULT_DELTA,
           longitudeDelta: DEFAULT_DELTA,
         },
-        100
+        120
       );
     } else if (typeof mapRef.current.animateCamera === 'function') {
       mapRef.current.animateCamera(
         {
           center: {
-            latitude: currentPosition.latitude,
-            longitude: currentPosition.longitude,
+            latitude: center.latitude,
+            longitude: center.longitude,
           },
         },
-        { duration: 100 }
+        { duration: 120 }
       );
     }
-  }, [currentPosition?.latitude, currentPosition?.longitude]);
+  }, [center?.latitude, center?.longitude]);
 
   return (
     <View style={[styles.mapContainer, { minHeight: Math.max(540, windowHeight - 75) }]}>
       <MapView
         ref={mapRef}
         style={styles.map}
+        showsUserLocation={true}
         userInterfaceStyle={isDark ? 'dark' : 'light'}
         initialRegion={{
           latitude: center.latitude,
@@ -61,6 +63,14 @@ export default function ActivityMapCard({
           longitudeDelta: DEFAULT_DELTA,
         }}
       >
+        {allPoints.length === 0 && currentLocation && (
+          <Marker
+            coordinate={currentLocation}
+            title="Position actuelle"
+            pinColor={colors.primary}
+          />
+        )}
+
         {allPoints.length > 1 && (
           <Polyline
             coordinates={allPoints}

@@ -33,7 +33,7 @@ export default function ActivityScreen({
     selectedPeriod,
     selectedDateKey
   );
-  const { summary, availableDates } = data;
+  const { summary, availableDates, currentLocation } = data;
 
   const isLoading = propLoading !== undefined ? propLoading : status === 'loading';
   const isError = propError !== undefined ? propError : status === 'error';
@@ -63,6 +63,7 @@ export default function ActivityScreen({
             firstPoint={summary.firstPoint}
             lastPoint={summary.lastPoint}
             currentPosition={frame.currentPosition}
+            currentLocation={currentLocation}
             currentTimeFormatted={frame.currentTimeFormatted}
             currentLabel={frame.currentLabel}
           />

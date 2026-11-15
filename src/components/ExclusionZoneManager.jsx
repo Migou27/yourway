@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import MapView, { Circle, Marker } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +12,15 @@ export default function ExclusionZoneManager({ zones = [], currentLocation, onAd
   const [zoneName, setZoneName] = useState('');
   const [zoneRadius, setZoneRadius] = useState('200');
   const [selectedCoords, setSelectedCoords] = useState(currentLocation);
+  const mapRef = useRef(null);
+
+  useEffect(() => {
+    if (!currentLocation) return;
+    setSelectedCoords(currentLocation);
+    if (mapRef.current && typeof mapRef.current.animateToRegion === 'function') {
+      mapRef.current.animateToRegion({ ...currentLocation, latitudeDelta: 0.025, longitudeDelta: 0.025 }, 200);
+    }
+  }, [currentLocation?.latitude, currentLocation?.longitude]);
 
   const handleMapSelect = (evt) => {
     const coord = evt?.nativeEvent?.coordinate;
@@ -24,37 +33,22 @@ export default function ExclusionZoneManager({ zones = [], currentLocation, onAd
   const handleCreate = () => {
     triggerMediumHaptic();
     const parsedRadius = Number(zoneRadius) || 200;
-    onAddZone({
-      name: zoneName.trim() || `Zone (${parsedRadius}m)`,
-      latitude: selectedCoords.latitude,
-      longitude: selectedCoords.longitude,
-      radius: parsedRadius,
-    });
+    onAddZone({ name: zoneName.trim() || `Zone (${parsedRadius}m)`, latitude: selectedCoords.latitude, longitude: selectedCoords.longitude, radius: parsedRadius });
     setZoneName('');
   };
 
   return (
     <View>
-      <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">
-        CARTE & ZONES DE NON-SUIVI
-      </Text>
-
-      <View
-        style={[styles.mapCard, { backgroundColor: colors.card, borderColor: colors.separator }]}
-        accessible={true}
-        accessibilityLabel="Carte des zones géographiques de non-suivi"
-      >
+      <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">CARTE & ZONES DE NON-SUIVI</Text>
+      <View style={[styles.mapCard, { backgroundColor: colors.card, borderColor: colors.separator }]} accessible={true} accessibilityLabel="Carte des zones géographiques de non-suivi">
         <MapView
+          ref={mapRef}
           style={styles.map}
+          showsUserLocation={true}
           userInterfaceStyle={isDark ? 'dark' : 'light'}
           onPress={handleMapSelect}
           onLongPress={handleMapSelect}
-          initialRegion={{
-            latitude: currentLocation.latitude,
-            longitude: currentLocation.longitude,
-            latitudeDelta: 0.05,
-            longitudeDelta: 0.05,
-          }}
+          initialRegion={{ latitude: currentLocation.latitude, longitude: currentLocation.longitude, latitudeDelta: 0.05, longitudeDelta: 0.05 }}
         >
           <Marker coordinate={selectedCoords} title="Nouvelle zone" pinColor={colors.primary} />
           {zones.map((zone) => (

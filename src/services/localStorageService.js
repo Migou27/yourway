@@ -1,11 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const STORAGE_KEYS = {
-  ONBOARDING_DONE: '@yourway_onboarding_v1',
-  WEEKLY_SCHEDULE: '@yourway_weekly_schedule_v1',
-  EXCLUSION_ZONES: '@yourway_exclusion_zones_v1',
-  DAILY_TRIPS_MAP: '@yourway_daily_trips_map_v1',
-  MOCK_DATA_ENABLED: '@yourway_mock_data_enabled_v1',
+  ONBOARDING_DONE: '@yourway_onboarding_v2',
+  WEEKLY_SCHEDULE: '@yourway_weekly_schedule_v2',
+  EXCLUSION_ZONES: '@yourway_exclusion_zones_v2',
+  DAILY_TRIPS_MAP: '@yourway_daily_trips_map_v2',
+  MOCK_DATA_ENABLED: '@yourway_mock_data_enabled_v2',
 };
 
 export const DEFAULT_WEEKLY_SCHEDULE = {
@@ -23,7 +23,9 @@ export const DEFAULT_WEEKLY_SCHEDULE = {
   },
 };
 
-export const DEFAULT_EXCLUSION_ZONES = [
+export const DEFAULT_EXCLUSION_ZONES = [];
+
+export const MOCK_EXCLUSION_ZONES = [
   {
     id: 'zone-home',
     name: 'Domicile (Sphère privée)',
@@ -87,12 +89,10 @@ export async function loadLocalAppState() {
     ]);
 
     const hasCompletedOnboarding = onboardingRaw !== 'false';
-    const isMockDataEnabled = mockEnabledRaw !== 'false';
+    const isMockDataEnabled = mockEnabledRaw === 'true';
     const schedule = scheduleRaw ? JSON.parse(scheduleRaw) : DEFAULT_WEEKLY_SCHEDULE;
-    const exclusionZones = zonesRaw ? JSON.parse(zonesRaw) : DEFAULT_EXCLUSION_ZONES;
-    const parsedTrips = tripsRaw ? JSON.parse(tripsRaw) : null;
-    const hasTrips = parsedTrips && Object.keys(parsedTrips).length > 0;
-    const dailyTripsMap = hasTrips ? parsedTrips : isMockDataEnabled ? buildInitialLocalTrips() : {};
+    const exclusionZones = zonesRaw ? JSON.parse(zonesRaw) : [];
+    const dailyTripsMap = tripsRaw ? JSON.parse(tripsRaw) : {};
 
     return {
       hasCompletedOnboarding,
@@ -104,10 +104,10 @@ export async function loadLocalAppState() {
   } catch (_err) {
     return {
       hasCompletedOnboarding: true,
-      isMockDataEnabled: true,
+      isMockDataEnabled: false,
       schedule: DEFAULT_WEEKLY_SCHEDULE,
-      exclusionZones: DEFAULT_EXCLUSION_ZONES,
-      dailyTripsMap: buildInitialLocalTrips(),
+      exclusionZones: [],
+      dailyTripsMap: {},
     };
   }
 }
@@ -130,7 +130,7 @@ export async function saveLocalExclusionZones(zones) {
   } catch (_err) {}
 }
 
-export async function saveLocalDailyTripsMap(dailyTripsMap, isMock = true) {
+export async function saveLocalDailyTripsMap(dailyTripsMap, isMock = false) {
   try {
     await Promise.all([
       AsyncStorage.setItem(STORAGE_KEYS.DAILY_TRIPS_MAP, JSON.stringify(dailyTripsMap)),

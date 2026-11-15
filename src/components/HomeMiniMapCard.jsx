@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import MapView, { Marker, Polyline, Circle } from 'react-native-maps';
 import { BlurView } from 'expo-blur';
@@ -16,6 +16,24 @@ export default function HomeMiniMapCard({
   onOpenReplay,
 }) {
   const { colors, isDark } = useTheme();
+  const mapRef = useRef(null);
+  const lastPoint = points.length > 0 ? points[points.length - 1] : null;
+  const centerTarget = lastPoint || currentLocation;
+
+  useEffect(() => {
+    if (!centerTarget || !mapRef.current) return;
+    if (typeof mapRef.current.animateToRegion === 'function') {
+      mapRef.current.animateToRegion(
+        {
+          latitude: centerTarget.latitude,
+          longitude: centerTarget.longitude,
+          latitudeDelta: 0.025,
+          longitudeDelta: 0.025,
+        },
+        200
+      );
+    }
+  }, [centerTarget?.latitude, centerTarget?.longitude]);
 
   return (
     <View
@@ -25,16 +43,18 @@ export default function HomeMiniMapCard({
     >
       <View style={styles.mapWrapper}>
         <MapView
+          ref={mapRef}
           style={styles.map}
+          showsUserLocation={true}
           userInterfaceStyle={isDark ? 'dark' : 'light'}
           initialRegion={{
-            latitude: currentLocation.latitude,
-            longitude: currentLocation.longitude,
-            latitudeDelta: 0.038,
-            longitudeDelta: 0.038,
+            latitude: centerTarget.latitude,
+            longitude: centerTarget.longitude,
+            latitudeDelta: 0.025,
+            longitudeDelta: 0.025,
           }}
         >
-          <Marker coordinate={currentLocation} title="Position actuelle" description={scheduleText} />
+          <Marker coordinate={centerTarget} title="Position actuelle" description={scheduleText} />
           {points.length > 1 && (
             <Polyline coordinates={points} strokeColor={colors.mapPolyline} strokeWidth={4} />
           )}
@@ -100,11 +120,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 14,
   },
-  mapWrapper: {
-    height: 250,
-    width: '100%',
-    position: 'relative',
-  },
+  mapWrapper: { height: 250, width: '100%', position: 'relative' },
   map: { flex: 1 },
   floatingPill: {
     position: 'absolute',
@@ -132,13 +148,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   replayLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  replayIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
-    borderCurve: 'continuous',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  replayIconBox: { width: 32, height: 32, borderRadius: 9, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
   replayTitle: { fontSize: 15, fontWeight: '600', letterSpacing: -0.3 },
 });
