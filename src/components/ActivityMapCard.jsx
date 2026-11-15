@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import { useTheme } from '../context/ThemeContext';
 
@@ -15,16 +15,27 @@ export default function ActivityMapCard({
   currentLabel,
 }) {
   const { colors, isDark } = useTheme();
+  const { height: windowHeight } = useWindowDimensions();
   const mapRef = useRef(null);
 
   const center = currentPosition || lastPoint || firstPoint || {
-    latitude: 48.8606,
-    longitude: 2.3376,
+    latitude: 48.8566,
+    longitude: 2.3522,
   };
 
   useEffect(() => {
     if (!currentPosition || !mapRef.current) return;
-    if (typeof mapRef.current.animateCamera === 'function') {
+    if (typeof mapRef.current.animateToRegion === 'function') {
+      mapRef.current.animateToRegion(
+        {
+          latitude: currentPosition.latitude,
+          longitude: currentPosition.longitude,
+          latitudeDelta: DEFAULT_DELTA,
+          longitudeDelta: DEFAULT_DELTA,
+        },
+        100
+      );
+    } else if (typeof mapRef.current.animateCamera === 'function') {
       mapRef.current.animateCamera(
         {
           center: {
@@ -32,28 +43,18 @@ export default function ActivityMapCard({
             longitude: currentPosition.longitude,
           },
         },
-        { duration: 90 }
+        { duration: 100 }
       );
     }
   }, [currentPosition?.latitude, currentPosition?.longitude]);
 
   return (
-    <View
-      style={styles.fullScreenContainer}
-      accessible={true}
-      accessibilityLabel="Carte plein écran du Mode Empreintes centrée sur le point actif"
-    >
+    <View style={[styles.mapContainer, { minHeight: Math.max(540, windowHeight - 75) }]}>
       <MapView
         ref={mapRef}
-        style={StyleSheet.absoluteFillObject}
+        style={styles.map}
         userInterfaceStyle={isDark ? 'dark' : 'light'}
         initialRegion={{
-          latitude: center.latitude,
-          longitude: center.longitude,
-          latitudeDelta: DEFAULT_DELTA,
-          longitudeDelta: DEFAULT_DELTA,
-        }}
-        region={{
           latitude: center.latitude,
           longitude: center.longitude,
           latitudeDelta: DEFAULT_DELTA,
@@ -63,7 +64,7 @@ export default function ActivityMapCard({
         {allPoints.length > 1 && (
           <Polyline
             coordinates={allPoints}
-            strokeColor={isDark ? 'rgba(255,255,255,0.24)' : 'rgba(0,122,255,0.22)'}
+            strokeColor={isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,122,255,0.22)'}
             strokeWidth={4}
           />
         )}
@@ -97,12 +98,7 @@ export default function ActivityMapCard({
             coordinate={currentPosition}
             title={`Position à ${currentTimeFormatted}`}
             description={currentLabel}
-            anchor={{ x: 0.5, y: 0.5 }}
-          >
-            <View style={[styles.cursorHalo, { backgroundColor: colors.primaryLight }]}>
-              <View style={[styles.cursorCore, { backgroundColor: colors.primary }]} />
-            </View>
-          </Marker>
+          />
         )}
       </MapView>
     </View>
@@ -110,21 +106,14 @@ export default function ActivityMapCard({
 }
 
 const styles = StyleSheet.create({
-  fullScreenContainer: {
-    ...StyleSheet.absoluteFillObject,
+  mapContainer: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
   },
-  cursorHalo: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2.5,
-    borderColor: '#FFFFFF',
-  },
-  cursorCore: {
-    width: 13,
-    height: 13,
-    borderRadius: 6.5,
+  map: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
   },
 });

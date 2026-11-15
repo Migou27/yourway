@@ -1,8 +1,8 @@
 import React, { useRef } from 'react';
-import { View, Text, PanResponder, StyleSheet } from 'react-native';
+import { View, Text, Pressable, PanResponder, StyleSheet } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useTheme } from '../context/ThemeContext';
-import { triggerSelectionHaptic } from '../utils/haptics';
+import { triggerSelectionHaptic, triggerSuccessHaptic } from '../utils/haptics';
 
 export default function HeroPathScrubber({
   progress,
@@ -15,6 +15,7 @@ export default function HeroPathScrubber({
   totalDistanceKm,
   pointCount,
   currentIndex,
+  onLoadMockData,
 }) {
   const { colors, isDark } = useTheme();
   const trackWidthRef = useRef(280);
@@ -68,7 +69,7 @@ export default function HeroPathScrubber({
         styles.sheet,
         {
           borderColor: colors.separator,
-          backgroundColor: isDark ? 'rgba(28,28,30,0.74)' : 'rgba(255,255,255,0.80)',
+          backgroundColor: isDark ? 'rgba(28,28,30,0.78)' : 'rgba(255,255,255,0.84)',
         },
       ]}
     >
@@ -76,41 +77,62 @@ export default function HeroPathScrubber({
         <View style={[styles.grabber, { backgroundColor: colors.separator }]} />
       </View>
 
-      <View style={styles.telemetryHeader}>
-        <View style={styles.telemetryLeft}>
-          <Text style={[styles.telemetryTime, { color: colors.text }]}>{currentTimeFormatted}</Text>
-          <Text style={[styles.telemetryPlace, { color: colors.textSecondary }]} numberOfLines={1}>
-            {currentLabel || 'Position enregistrée'}
+      {pointCount === 0 ? (
+        <View style={styles.emptyBox}>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>
+            Aucun tracé sur cette période
           </Text>
+          {onLoadMockData && (
+            <Pressable
+              onPress={() => { triggerSuccessHaptic(); onLoadMockData(); }}
+              accessible={true}
+              accessibilityRole="button"
+              accessibilityLabel="Charger les données de démonstration"
+              style={({ pressed }) => [styles.mockBtn, { backgroundColor: colors.primary, opacity: pressed ? 0.75 : 1 }]}
+            >
+              <Text style={styles.mockBtnText}>Charger la Mock Data (Démo)</Text>
+            </Pressable>
+          )}
         </View>
-        <View style={styles.telemetryRight}>
-          <Text style={[styles.telemetryDistance, { color: colors.primary }]}>{cumulativeDistanceKm} km</Text>
-          <Text style={[styles.telemetryStep, { color: colors.textSecondary }]}>
-            Pt {Math.min(pointCount, currentIndex + 1)}/{pointCount}
-          </Text>
-        </View>
-      </View>
+      ) : (
+        <>
+          <View style={styles.telemetryHeader}>
+            <View style={styles.telemetryLeft}>
+              <Text style={[styles.telemetryTime, { color: colors.text }]}>{currentTimeFormatted}</Text>
+              <Text style={[styles.telemetryPlace, { color: colors.textSecondary }]} numberOfLines={1}>
+                {currentLabel || 'Position enregistrée'}
+              </Text>
+            </View>
+            <View style={styles.telemetryRight}>
+              <Text style={[styles.telemetryDistance, { color: colors.primary }]}>{cumulativeDistanceKm} km</Text>
+              <Text style={[styles.telemetryStep, { color: colors.textSecondary }]}>
+                Pt {Math.min(pointCount, currentIndex + 1)}/{pointCount}
+              </Text>
+            </View>
+          </View>
 
-      <View
-        style={styles.scrubberHitArea}
-        onLayout={(e) => {
-          const measured = e.nativeEvent.layout.width;
-          if (measured > 0) trackWidthRef.current = measured;
-        }}
-        {...panResponder.panHandlers}
-        accessible={true}
-        accessibilityRole="adjustable"
-        accessibilityLabel={`Barre de défilement temporel à ${currentTimeFormatted}`}
-        testID="hero-path-scrubber"
-      >
-        <View pointerEvents="none" style={[styles.trackBg, { backgroundColor: colors.surfaceSecondary }]}>
-          <View pointerEvents="none" style={[styles.trackFill, { width: fillPercent, backgroundColor: colors.primary }]} />
-        </View>
-        <View
-          pointerEvents="none"
-          style={[styles.thumb, { left: fillPercent, backgroundColor: '#FFFFFF', borderColor: colors.primary }]}
-        />
-      </View>
+          <View
+            style={styles.scrubberHitArea}
+            onLayout={(e) => {
+              const measured = e.nativeEvent.layout.width;
+              if (measured > 0) trackWidthRef.current = measured;
+            }}
+            {...panResponder.panHandlers}
+            accessible={true}
+            accessibilityRole="adjustable"
+            accessibilityLabel={`Barre de défilement temporel à ${currentTimeFormatted}`}
+            testID="hero-path-scrubber"
+          >
+            <View pointerEvents="none" style={[styles.trackBg, { backgroundColor: colors.surfaceSecondary }]}>
+              <View pointerEvents="none" style={[styles.trackFill, { width: fillPercent, backgroundColor: colors.primary }]} />
+            </View>
+            <View
+              pointerEvents="none"
+              style={[styles.thumb, { left: fillPercent, backgroundColor: '#FFFFFF', borderColor: colors.primary }]}
+            />
+          </View>
+        </>
+      )}
 
       <View style={[styles.summaryGrid, { borderTopColor: colors.separator }]}>
         <View style={styles.summaryCol}>
@@ -134,6 +156,10 @@ const styles = StyleSheet.create({
   sheet: { borderRadius: 24, borderCurve: 'continuous', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   grabberWrap: { alignItems: 'center', marginBottom: 6 },
   grabber: { width: 36, height: 4, borderRadius: 2 },
+  emptyBox: { alignItems: 'center', paddingVertical: 8, gap: 8 },
+  emptyTitle: { fontSize: 14, fontWeight: '600' },
+  mockBtn: { minHeight: 40, paddingHorizontal: 14, borderRadius: 10, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
+  mockBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
   telemetryHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   telemetryLeft: { flex: 1, paddingRight: 10 },
   telemetryTime: { fontSize: 26, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },

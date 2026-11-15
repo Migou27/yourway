@@ -6,6 +6,7 @@ import ScreenStateWrapper from '../../src/components/ScreenStateWrapper';
 import ActivityMapCard from '../../src/components/ActivityMapCard';
 import HeroPathScrubber from '../../src/components/HeroPathScrubber';
 import { useTheme } from '../../src/context/ThemeContext';
+import { useTracking } from '../../src/context/TrackingContext';
 import { useDailyActivity } from '../../src/hooks/useDailyActivity';
 import { computeReplayFrame } from '../../src/utils/replayEngine';
 import { triggerSelectionHaptic } from '../../src/utils/haptics';
@@ -23,6 +24,7 @@ export default function ActivityScreen({
   isOffline: propOffline,
 }) {
   const { colors, isDark } = useTheme();
+  const { loadMockData } = useTracking();
   const [selectedPeriod, setSelectedPeriod] = useState('day');
   const [selectedDateKey, setSelectedDateKey] = useState(null);
   const [progress, setProgress] = useState(1);
@@ -35,7 +37,7 @@ export default function ActivityScreen({
 
   const isLoading = propLoading !== undefined ? propLoading : status === 'loading';
   const isError = propError !== undefined ? propError : status === 'error';
-  const isEmpty = propEmpty !== undefined ? propEmpty : status === 'empty';
+  const isEmpty = Boolean(propEmpty);
   const isOffline = propOffline !== undefined ? propOffline : hookOffline;
 
   const frame = useMemo(
@@ -73,7 +75,7 @@ export default function ActivityScreen({
                 styles.topFloatingMenu,
                 {
                   borderColor: colors.separator,
-                  backgroundColor: isDark ? 'rgba(28,28,30,0.74)' : 'rgba(255,255,255,0.80)',
+                  backgroundColor: isDark ? 'rgba(28,28,30,0.78)' : 'rgba(255,255,255,0.84)',
                 },
               ]}
             >
@@ -153,6 +155,7 @@ export default function ActivityScreen({
               totalDistanceKm={summary.totalDistanceKm}
               pointCount={summary.pointCount}
               currentIndex={frame.currentIndex}
+              onLoadMockData={loadMockData}
             />
           </View>
         </View>
@@ -163,8 +166,8 @@ export default function ActivityScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  mapStage: { flex: 1, position: 'relative' },
-  topOverlaySafe: { position: 'absolute', top: 0, left: 12, right: 12 },
+  mapStage: { flex: 1, width: '100%', height: '100%', position: 'relative' },
+  topOverlaySafe: { position: 'absolute', top: 0, left: 12, right: 12, zIndex: 10 },
   topFloatingMenu: { marginTop: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 22, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   title: { fontSize: 20, fontWeight: '700', letterSpacing: -0.4 },
@@ -174,5 +177,5 @@ const styles = StyleSheet.create({
   daysRow: { gap: 8, paddingTop: 10 },
   dayChip: { minHeight: 34, paddingHorizontal: 12, borderRadius: 17, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', alignItems: 'center' },
   dayChipText: { fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  bottomFloatingWrap: { position: 'absolute', left: 12, right: 12, bottom: 12 },
+  bottomFloatingWrap: { position: 'absolute', left: 12, right: 12, bottom: 12, zIndex: 10 },
 });

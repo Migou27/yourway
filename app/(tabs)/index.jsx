@@ -31,7 +31,7 @@ export default function HomeScreen({
 
   const isLoading = propLoading !== undefined ? propLoading : status === 'loading';
   const isError = propError !== undefined ? propError : status === 'error';
-  const isEmpty = propEmpty !== undefined ? propEmpty : status === 'empty';
+  const isEmpty = Boolean(propEmpty);
   const isOffline = propOffline !== undefined ? propOffline : hookOffline;
 
   const {
