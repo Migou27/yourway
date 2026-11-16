@@ -4,6 +4,10 @@ import {
   isWithinSchedule,
   getFirstAndLastActivity,
 } from '../../src/utils/trackingFilters';
+import {
+  bridgeShortSignalGap,
+  buildTrajectorySegments,
+} from '../../src/utils/deadReckoning';
 
 describe('Tests Unitaires YourWay — trackingFilters.js (Barème Master 2)', () => {
   // Test Unitaire 1 : Haversine & exclusion de zone
@@ -74,5 +78,32 @@ describe('Tests Unitaires YourWay — trackingFilters.js (Barème Master 2)', ()
     expect(summary.lastActivityAt).toBe('2026-11-15T18:45:00.000Z');
     expect(summary.totalDistanceMeters).toBeGreaterThan(4000);
     expect(summary.totalDistanceKm).toBeGreaterThan(4);
+  });
+
+  // Test Unitaire 4 : Dead Reckoning & segmentation pointillés en cas de trou GPS
+  test('4. bridgeShortSignalGap & buildTrajectorySegments : estime les points manquants sur court délai et passe en pointillés sur les grands trous GPS', () => {
+    const history = [
+      { latitude: 48.8566, longitude: 2.3522, timestamp: '2026-11-16T09:00:00.000Z' },
+      { latitude: 48.8570, longitude: 2.3522, timestamp: '2026-11-16T09:00:30.000Z' },
+    ];
+    const nextAfterShortLoss = {
+      latitude: 48.8582,
+      longitude: 2.3522,
+      timestamp: '2026-11-16T09:01:45.000Z',
+    };
+
+    const estimated = bridgeShortSignalGap(history, nextAfterShortLoss);
+    expect(estimated.length).toBeGreaterThan(0);
+    expect(estimated[0].isEstimated).toBe(true);
+
+    // Grand saut de 1.5 km après 20 minutes d'inactivité -> segment 'dashed'
+    const farPoint = {
+      latitude: 48.8720,
+      longitude: 2.3522,
+      timestamp: '2026-11-16T09:25:00.000Z',
+    };
+    const segments = buildTrajectorySegments([...history, farPoint]);
+    expect(segments.some((s) => s.type === 'solid')).toBe(true);
+    expect(segments.some((s) => s.type === 'dashed')).toBe(true);
   });
 });

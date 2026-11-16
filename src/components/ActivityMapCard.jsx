@@ -1,7 +1,8 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useMemo } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import { useTheme } from '../context/ThemeContext';
+import { buildTrajectorySegments } from '../utils/deadReckoning';
 
 const DEFAULT_DELTA = 0.018;
 
@@ -23,6 +24,9 @@ export default function ActivityMapCard({
     latitude: 48.8566,
     longitude: 2.3522,
   };
+
+  const fullSegments = useMemo(() => buildTrajectorySegments(allPoints), [allPoints]);
+  const activeSegments = useMemo(() => buildTrajectorySegments(traversedPoints), [traversedPoints]);
 
   useEffect(() => {
     if (!center || !mapRef.current) return;
@@ -49,6 +53,10 @@ export default function ActivityMapCard({
     }
   }, [center?.latitude, center?.longitude]);
 
+  const ghostSolidColor = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(0,122,255,0.20)';
+  const ghostDashedColor = isDark ? 'rgba(255,159,10,0.35)' : 'rgba(255,149,0,0.35)';
+  const activeDashedColor = isDark ? '#FF9F0A' : '#FF9500';
+
   return (
     <View style={[styles.mapContainer, { minHeight: Math.max(540, windowHeight - 75) }]}>
       <MapView
@@ -71,21 +79,25 @@ export default function ActivityMapCard({
           />
         )}
 
-        {allPoints.length > 1 && (
+        {fullSegments.map((seg, idx) => (
           <Polyline
-            coordinates={allPoints}
-            strokeColor={isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,122,255,0.22)'}
-            strokeWidth={4}
+            key={`full-seg-${idx}`}
+            coordinates={seg.coordinates}
+            strokeColor={seg.type === 'dashed' ? ghostDashedColor : ghostSolidColor}
+            strokeWidth={seg.type === 'dashed' ? 3 : 4}
+            lineDashPattern={seg.type === 'dashed' ? [6, 8] : undefined}
           />
-        )}
+        ))}
 
-        {traversedPoints.length > 1 && (
+        {activeSegments.map((seg, idx) => (
           <Polyline
-            coordinates={traversedPoints}
-            strokeColor={colors.mapPolyline}
-            strokeWidth={5}
+            key={`active-seg-${idx}`}
+            coordinates={seg.coordinates}
+            strokeColor={seg.type === 'dashed' ? activeDashedColor : colors.mapPolyline}
+            strokeWidth={seg.type === 'dashed' ? 3.5 : 5}
+            lineDashPattern={seg.type === 'dashed' ? [6, 8] : undefined}
           />
-        )}
+        ))}
 
         {firstPoint && (
           <Marker

@@ -1,33 +1,14 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
-import * as Location from 'expo-location';
-import {
-  isWithinWeeklySchedule,
-  isInExclusionZone,
-  getFirstAndLastActivity,
-  getEffectiveDaySchedule,
-} from '../utils/trackingFilters';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
+import { AppState } from 'react-native';
+import { isWithinWeeklySchedule, isInExclusionZone, getFirstAndLastActivity, getEffectiveDaySchedule } from '../utils/trackingFilters';
 import { sendLocalTrackingNotification } from '../services/notificationService';
-import { startBackgroundLocationTracking } from '../services/locationTask';
-import {
-  DEFAULT_WEEKLY_SCHEDULE,
-  DEFAULT_EXCLUSION_ZONES,
-  MOCK_EXCLUSION_ZONES,
-  buildInitialLocalTrips,
-  loadLocalAppState,
-  saveOnboardingDone,
-  saveLocalSchedule,
-  saveLocalExclusionZones,
-  saveLocalDailyTripsMap,
-} from '../services/localStorageService';
+import { startBackgroundLocationTracking, stopBackgroundLocationTracking, initForegroundLocationSession, processIncomingLocations, setForegroundTripListener } from '../services/locationTask';
+import { DEFAULT_WEEKLY_SCHEDULE, DEFAULT_EXCLUSION_ZONES, MOCK_EXCLUSION_ZONES, buildInitialLocalTrips, loadLocalAppState, saveOnboardingDone, saveLocalSchedule, saveLocalExclusionZones, saveLocalDailyTripsMap, saveLocalTrackingEnabled } from '../services/localStorageService';
 
 const DEFAULT_CURRENT_LOCATION = { latitude: 48.8566, longitude: 2.3522 };
 const TrackingContext = createContext(null);
 
-export function TrackingProvider({
-  children,
-  initialSchedule = DEFAULT_WEEKLY_SCHEDULE,
-  initialZones = DEFAULT_EXCLUSION_ZONES,
-}) {
+export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SCHEDULE, initialZones = DEFAULT_EXCLUSION_ZONES }) {
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(true);
   const [isStorageHydrated, setIsStorageHydrated] = useState(false);
   const [isMockDataEnabled, setIsMockDataEnabled] = useState(false);
@@ -39,42 +20,64 @@ export function TrackingProvider({
   const [currentLocation, setCurrentLocation] = useState(DEFAULT_CURRENT_LOCATION);
   const [screenSimState, setScreenSimState] = useState({ isLoading: false, isError: false, isOffline: false });
 
+  const stateRef = useRef({ isTrackingEnabled });
+  useEffect(() => { stateRef.current = { isTrackingEnabled }; }, [isTrackingEnabled]);
+
   useEffect(() => {
     if (process.env.JEST_WORKER_ID !== undefined) {
       setIsStorageHydrated(true);
       return undefined;
     }
     let mounted = true;
-    loadLocalAppState().then((loaded) => {
+    let cleanupLocation = () => {};
+
+    const syncFromStorage = () => {
+      loadLocalAppState().then((loaded) => {
+        if (!mounted) return;
+        setHasCompletedOnboarding(loaded.hasCompletedOnboarding);
+        setIsMockDataEnabled(Boolean(loaded.isMockDataEnabled));
+        setIsTrackingEnabled(loaded.isTrackingEnabled !== false);
+        if (loaded.schedule) {
+          setSchedule({
+            ...DEFAULT_WEEKLY_SCHEDULE,
+            ...loaded.schedule,
+            days: { ...DEFAULT_WEEKLY_SCHEDULE.days, ...(loaded.schedule.days || {}) },
+          });
+        }
+        if (Array.isArray(loaded.exclusionZones)) setExclusionZones(loaded.exclusionZones);
+        if (loaded.dailyTripsMap) setDailyTripsMap(loaded.dailyTripsMap);
+        setIsStorageHydrated(true);
+      });
+    };
+
+    syncFromStorage();
+
+    setForegroundTripListener((updatedMap, latestPoint) => {
       if (!mounted) return;
-      setHasCompletedOnboarding(loaded.hasCompletedOnboarding);
-      setIsMockDataEnabled(Boolean(loaded.isMockDataEnabled));
-      if (loaded.schedule) {
-        setSchedule({
-          ...DEFAULT_WEEKLY_SCHEDULE,
-          ...loaded.schedule,
-          days: { ...DEFAULT_WEEKLY_SCHEDULE.days, ...(loaded.schedule.days || {}) },
-        });
-      }
-      if (Array.isArray(loaded.exclusionZones)) setExclusionZones(loaded.exclusionZones);
-      if (loaded.dailyTripsMap) setDailyTripsMap(loaded.dailyTripsMap);
-      setIsStorageHydrated(true);
+      if (updatedMap) setDailyTripsMap(updatedMap);
+      if (latestPoint) setCurrentLocation({ latitude: latestPoint.latitude, longitude: latestPoint.longitude });
     });
 
-    (async () => {
-      try {
-        const perm = await Location.requestForegroundPermissionsAsync();
-        if (perm.status === 'granted') {
-          const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-          if (mounted && pos?.coords) {
-            setCurrentLocation({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
-          }
-          startBackgroundLocationTracking();
-        }
-      } catch (_err) { }
-    })();
+    initForegroundLocationSession((coords, rawTimestamp, shouldRecord) => {
+      if (!mounted || !coords) return;
+      setCurrentLocation({ latitude: coords.latitude, longitude: coords.longitude });
+      if (!shouldRecord || !stateRef.current.isTrackingEnabled) return;
+      processIncomingLocations([{ coords, timestamp: rawTimestamp || Date.now() }]);
+    }).then((cleanup) => {
+      cleanupLocation = cleanup;
+      if (mounted && stateRef.current.isTrackingEnabled) startBackgroundLocationTracking();
+    });
 
-    return () => { mounted = false; };
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if ((nextState === 'active' || nextState === 'inactive') && mounted) syncFromStorage();
+    });
+
+    return () => {
+      mounted = false;
+      setForegroundTripListener(null);
+      cleanupLocation();
+      if (appStateSub && typeof appStateSub.remove === 'function') appStateSub.remove();
+    };
   }, []);
 
   const completeOnboarding = async () => { setHasCompletedOnboarding(true); await saveOnboardingDone(true); };
@@ -103,10 +106,7 @@ export function TrackingProvider({
 
   const updateSchedule = (nextStartHour, nextEndHour, enabled = schedule.enabled, nextDays = null) => {
     const updated = {
-      ...schedule,
-      startHour: nextStartHour,
-      endHour: nextEndHour,
-      enabled,
+      ...schedule, startHour: nextStartHour, endHour: nextEndHour, enabled,
       days: nextDays || schedule.days || DEFAULT_WEEKLY_SCHEDULE.days,
     };
     setSchedule(updated);
@@ -131,20 +131,12 @@ export function TrackingProvider({
       radius: parsedRadius,
       enabled: true,
     };
-    setExclusionZones((prev) => {
-      const next = [...prev, newZone];
-      saveLocalExclusionZones(next);
-      return next;
-    });
+    setExclusionZones((prev) => { const next = [...prev, newZone]; saveLocalExclusionZones(next); return next; });
     return newZone;
   };
 
   const removeExclusionZone = (zoneId) => {
-    setExclusionZones((prev) => {
-      const next = prev.filter((z) => z.id !== zoneId);
-      saveLocalExclusionZones(next);
-      return next;
-    });
+    setExclusionZones((prev) => { const next = prev.filter((z) => z.id !== zoneId); saveLocalExclusionZones(next); return next; });
   };
 
   const toggleExclusionZone = (zoneId) => {
@@ -155,7 +147,15 @@ export function TrackingProvider({
     });
   };
 
-  const toggleBackgroundTracking = () => setIsTrackingEnabled((prev) => !prev);
+  const toggleBackgroundTracking = () => {
+    setIsTrackingEnabled((prev) => {
+      const next = !prev;
+      saveLocalTrackingEnabled(next);
+      if (next) startBackgroundLocationTracking();
+      else stopBackgroundLocationTracking();
+      return next;
+    });
+  };
 
   const trackingStatus = useMemo(() => {
     if (!isTrackingEnabled) return 'paused';
@@ -169,29 +169,28 @@ export function TrackingProvider({
 
   const getActivitySummary = (period = 'day', specificDateKey = null) => {
     const todayKey = new Date().toISOString().slice(0, 10);
-    let points = [];
-    if (period === 'day') {
-      points = dailyTripsMap[specificDateKey || availableDates[0] || todayKey] || [];
-    } else if (period === 'week') {
-      points = availableDates.slice(0, 7).flatMap((d) => dailyTripsMap[d] || []);
-    } else {
-      points = availableDates.flatMap((d) => dailyTripsMap[d] || []);
-    }
+    const points = period === 'day'
+      ? dailyTripsMap[specificDateKey || availableDates[0] || todayKey] || []
+      : (period === 'week' ? availableDates.slice(0, 7) : availableDates).flatMap((d) => dailyTripsMap[d] || []);
     return { points, ...getFirstAndLastActivity(points) };
   };
 
   const refreshData = () => setScreenSimState({ isLoading: false, isError: false, isOffline: false });
 
-  const value = {
-    hasCompletedOnboarding, isStorageHydrated, isMockDataEnabled, loadMockData, clearMockData,
-    completeOnboarding, resetOnboarding, schedule, todayEffectiveSchedule, updateSchedule, updateDaySchedule,
-    exclusionZones, addExclusionZone, removeExclusionZone, toggleExclusionZone,
-    isTrackingEnabled, toggleBackgroundTracking, trackingStatus, notificationsEnabled, setNotificationsEnabled,
-    currentLocation, setCurrentLocation, dailyTripsMap, availableDates, getActivitySummary,
-    screenSimState, setScreenSimState, refreshData,
-  };
-
-  return <TrackingContext.Provider value={value}>{children}</TrackingContext.Provider>;
+  return (
+    <TrackingContext.Provider
+      value={{
+        hasCompletedOnboarding, isStorageHydrated, isMockDataEnabled, loadMockData, clearMockData,
+        completeOnboarding, resetOnboarding, schedule, todayEffectiveSchedule, updateSchedule, updateDaySchedule,
+        exclusionZones, addExclusionZone, removeExclusionZone, toggleExclusionZone,
+        isTrackingEnabled, toggleBackgroundTracking, trackingStatus, notificationsEnabled, setNotificationsEnabled,
+        currentLocation, setCurrentLocation, dailyTripsMap, availableDates, getActivitySummary,
+        screenSimState, setScreenSimState, refreshData,
+      }}
+    >
+      {children}
+    </TrackingContext.Provider>
+  );
 }
 
 export function useTracking() {
