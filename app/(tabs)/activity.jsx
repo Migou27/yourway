@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
@@ -8,7 +8,7 @@ import HeroPathScrubber from '../../src/components/HeroPathScrubber';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useTracking } from '../../src/context/TrackingContext';
 import { useDailyActivity } from '../../src/hooks/useDailyActivity';
-import { computeReplayFrame } from '../../src/utils/replayEngine';
+import { prepareTrajectory, computeReplayFrame } from '../../src/utils/replayEngine';
 import { triggerSelectionHaptic } from '../../src/utils/haptics';
 
 const PERIOD_OPTIONS = [
@@ -16,23 +16,21 @@ const PERIOD_OPTIONS = [
   { key: 'week', label: 'Semaine' },
   { key: 'month', label: 'Mois' },
 ];
+const SPEED_OPTIONS = [1, 2, 4];
 
 export default function ActivityScreen({
-  isLoading: propLoading,
-  isError: propError,
-  isEmpty: propEmpty,
-  isOffline: propOffline,
+  isLoading: propLoading, isError: propError, isEmpty: propEmpty, isOffline: propOffline,
 }) {
   const { colors, isDark } = useTheme();
   const { loadMockData } = useTracking();
   const [selectedPeriod, setSelectedPeriod] = useState('day');
   const [selectedDateKey, setSelectedDateKey] = useState(null);
   const [progress, setProgress] = useState(1);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1);
+  const [isFreeCamera, setIsFreeCamera] = useState(false);
 
-  const { data, status, error, isOffline: hookOffline, refetch } = useDailyActivity(
-    selectedPeriod,
-    selectedDateKey
-  );
+  const { data, status, error, isOffline: hookOffline, refetch } = useDailyActivity(selectedPeriod, selectedDateKey);
   const { summary, availableDates, currentLocation } = data;
 
   const isLoading = propLoading !== undefined ? propLoading : status === 'loading';
@@ -40,32 +38,46 @@ export default function ActivityScreen({
   const isEmpty = Boolean(propEmpty);
   const isOffline = propOffline !== undefined ? propOffline : hookOffline;
 
-  const frame = useMemo(
-    () => computeReplayFrame(summary.points, progress),
-    [summary.points, progress]
-  );
+  const preparedTrajectory = useMemo(() => prepareTrajectory(summary.points), [summary.points]);
+  const frame = useMemo(() => computeReplayFrame(preparedTrajectory, progress), [preparedTrajectory, progress]);
+
+  useEffect(() => {
+    if (!isPlaying) return undefined;
+    const step = 0.0045 * playbackSpeed;
+    const timer = setInterval(() => {
+      setProgress((prev) => {
+        if (prev + step >= 1) { setIsPlaying(false); return 1; }
+        return Number((prev + step).toFixed(4));
+      });
+    }, 45);
+    return () => clearInterval(timer);
+  }, [isPlaying, playbackSpeed]);
+
+  const handleTogglePlay = () => {
+    if (isPlaying) { setIsPlaying(false); return; }
+    if (progress >= 0.99) setProgress(0);
+    setIsPlaying(true);
+  };
+
+  const handleCycleSpeed = () => {
+    setPlaybackSpeed((prev) => SPEED_OPTIONS[(SPEED_OPTIONS.indexOf(prev) + 1) % SPEED_OPTIONS.length]);
+  };
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScreenStateWrapper
-        isLoading={isLoading}
-        isError={isError}
-        isEmpty={isEmpty}
-        isOffline={isOffline}
-        errorMessage={error || undefined}
-        emptyMessage="Aucun parcours enregistré sur cette période."
-        onRetry={refetch}
+        isLoading={isLoading} isError={isError} isEmpty={isEmpty} isOffline={isOffline}
+        errorMessage={error || undefined} emptyMessage="Aucun parcours enregistré sur cette période." onRetry={refetch}
       >
         <View style={styles.mapStage}>
           <ActivityMapCard
-            allPoints={summary.points}
-            traversedPoints={frame.traversedPoints}
-            firstPoint={summary.firstPoint}
-            lastPoint={summary.lastPoint}
-            currentPosition={frame.currentPosition}
-            currentLocation={currentLocation}
-            currentTimeFormatted={frame.currentTimeFormatted}
-            currentLabel={frame.currentLabel}
+            allPoints={summary.points} traversedPoints={frame.traversedPoints}
+            firstPoint={summary.firstPoint} lastPoint={summary.lastPoint}
+            currentPosition={frame.currentPosition} currentLocation={currentLocation}
+            currentTimeFormatted={frame.currentTimeFormatted} currentLabel={frame.currentLabel}
+            isFreeCamera={isFreeCamera}
+            onEnterFreeMode={() => setIsFreeCamera(true)}
+            onRecenterCamera={() => setIsFreeCamera(false)}
           />
 
           <SafeAreaView pointerEvents="box-none" style={styles.topOverlaySafe} edges={['top']}>
@@ -74,16 +86,11 @@ export default function ActivityScreen({
               tint={isDark ? 'dark' : 'light'}
               style={[
                 styles.topFloatingMenu,
-                {
-                  borderColor: colors.separator,
-                  backgroundColor: isDark ? 'rgba(28,28,30,0.78)' : 'rgba(255,255,255,0.84)',
-                },
+                { borderColor: colors.separator, backgroundColor: isDark ? 'rgba(28,28,30,0.78)' : 'rgba(255,255,255,0.84)' },
               ]}
             >
               <View style={styles.headerRow}>
-                <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
-                  Mon activité
-                </Text>
+                <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Mon activité</Text>
                 <View
                   style={[styles.segmentedControl, { backgroundColor: colors.surfaceSecondary }]}
                   accessible={true}
@@ -97,8 +104,10 @@ export default function ActivityScreen({
                         key={option.key}
                         onPress={() => {
                           triggerSelectionHaptic();
+                          setIsPlaying(false);
                           setSelectedPeriod(option.key);
                           setProgress(1);
+                          setIsFreeCamera(false);
                         }}
                         accessible={true}
                         accessibilityRole="button"
@@ -119,16 +128,17 @@ export default function ActivityScreen({
               {selectedPeriod === 'day' && availableDates.length > 1 && (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.daysRow}>
                   {availableDates.map((dateStr, idx) => {
-                    const activeDate = selectedDateKey || availableDates[0];
-                    const isSelected = activeDate === dateStr;
+                    const isSelected = (selectedDateKey || availableDates[0]) === dateStr;
                     const label = idx === 0 ? `Aujourd’hui (${dateStr.slice(5)})` : idx === 1 ? `Hier (${dateStr.slice(5)})` : dateStr;
                     return (
                       <Pressable
                         key={dateStr}
                         onPress={() => {
                           triggerSelectionHaptic();
+                          setIsPlaying(false);
                           setSelectedDateKey(dateStr);
                           setProgress(1);
+                          setIsFreeCamera(false);
                         }}
                         accessible={true}
                         accessibilityRole="button"
@@ -147,7 +157,11 @@ export default function ActivityScreen({
           <View pointerEvents="box-none" style={styles.bottomFloatingWrap}>
             <HeroPathScrubber
               progress={progress}
-              onSeek={(ratio) => setProgress(ratio)}
+              onSeek={(ratio) => { if (isPlaying) setIsPlaying(false); setProgress(ratio); }}
+              isPlaying={isPlaying}
+              onTogglePlay={handleTogglePlay}
+              playbackSpeed={playbackSpeed}
+              onCycleSpeed={handleCycleSpeed}
               firstActivityTime={summary.firstActivityTime}
               lastActivityTime={summary.lastActivityTime}
               currentTimeFormatted={frame.currentTimeFormatted}
@@ -155,7 +169,6 @@ export default function ActivityScreen({
               cumulativeDistanceKm={frame.cumulativeDistanceKm}
               totalDistanceKm={summary.totalDistanceKm}
               pointCount={summary.pointCount}
-              currentIndex={frame.currentIndex}
               onLoadMockData={loadMockData}
             />
           </View>
