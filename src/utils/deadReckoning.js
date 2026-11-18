@@ -3,10 +3,10 @@ import { calculateHaversineDistance, evaluateLocationPoint } from './trackingFil
 const EARTH_RADIUS_M = 6371000;
 const GAP_DISTANCE_METERS = 280;
 const GAP_TIME_SECONDS = 180;
-const DR_MIN_GAP_SEC = 18;
-const DR_MAX_GAP_SEC = 210;
-const DR_MIN_DIST_M = 35;
-const DR_MAX_DIST_M = 750;
+const DR_MIN_GAP_SEC = 12;
+const DR_MAX_GAP_SEC = 900;
+const DR_MIN_DIST_M = 25;
+const DR_MAX_DIST_M = 5000;
 
 const toRad = (deg) => (deg * Math.PI) / 180;
 const toDeg = (rad) => (rad * 180) / Math.PI;
@@ -37,67 +37,87 @@ export function extrapolateCoordinate(origin, distanceMeters, bearingDegrees) {
   const sinLat2 = sinLat1 * cosAng + cosLat1 * sinAng * Math.cos(brng);
   const lat2 = Math.asin(Math.max(-1, Math.min(1, sinLat2)));
   const lon2 = lon1 + Math.atan2(Math.sin(brng) * sinAng * cosLat1, cosAng - sinLat1 * sinLat2);
-
   return {
     latitude: Number(toDeg(lat2).toFixed(6)),
     longitude: Number((((toDeg(lon2) + 540) % 360) - 180).toFixed(6)),
   };
 }
 
-export function refineOrEstimatePoint(rawPoint, historyPoints = []) {
-  if (!rawPoint || typeof rawPoint.latitude !== 'number' || typeof rawPoint.longitude !== 'number') {
-    return null;
+export function deriveKinematics(last, prev) {
+  if (!last) return { speed: 0, heading: null };
+  let speed = typeof last.speed === 'number' && last.speed > 0.3 ? last.speed : null;
+  let heading = typeof last.heading === 'number' && last.heading >= 0 ? last.heading : null;
+  if ((speed === null || heading === null) && prev) {
+    const tLast = new Date(last.timestamp || last.timeMs || Date.now()).getTime();
+    const tPrev = new Date(prev.timestamp || prev.timeMs || Date.now()).getTime();
+    const dtSec = Math.max(1, Math.abs(tLast - tPrev) / 1000);
+    const dist = calculateHaversineDistance(prev, last);
+    if (speed === null && dist >= 3) speed = Math.min(45, dist / dtSec);
+    if (heading === null && dist >= 2) heading = calculateBearing(prev, last);
   }
+  return { speed: speed ?? 0, heading };
+}
+
+export function refineOrEstimatePoint(rawPoint, historyPoints = []) {
+  if (!rawPoint || typeof rawPoint.latitude !== 'number' || typeof rawPoint.longitude !== 'number') return null;
   const accuracy = typeof rawPoint.accuracy === 'number' && rawPoint.accuracy > 0 ? rawPoint.accuracy : 15;
+  const explicitlyEstimated = Boolean(rawPoint.isEstimated);
   const n = historyPoints.length;
-  if (n === 0 || accuracy <= 50) {
+  if (n === 0 || accuracy <= 65 || explicitlyEstimated) {
     return {
       latitude: rawPoint.latitude, longitude: rawPoint.longitude,
       timestamp: rawPoint.timestamp || new Date().toISOString(),
       speed: rawPoint.speed ?? null, heading: rawPoint.heading ?? null,
-      accuracy, isEstimated: false,
+      accuracy, isEstimated: explicitlyEstimated, ...(rawPoint.label ? { label: rawPoint.label } : {}),
     };
   }
-
   const last = historyPoints[n - 1];
   const prev = n >= 2 ? historyPoints[n - 2] : null;
   const tNow = new Date(rawPoint.timestamp || Date.now()).getTime();
-  const tLast = new Date(last.timestamp).getTime();
-  const dtSec = Math.max(1, (tNow - tLast) / 1000);
-
-  if (dtSec > 180) {
+  const dtSec = Math.max(1, (tNow - new Date(last.timestamp).getTime()) / 1000);
+  if (dtSec > 300) {
     return {
       latitude: rawPoint.latitude, longitude: rawPoint.longitude,
-      timestamp: rawPoint.timestamp || new Date().toISOString(),
-      accuracy, isEstimated: accuracy > 100,
+      timestamp: rawPoint.timestamp || new Date().toISOString(), accuracy, isEstimated: accuracy > 250,
     };
   }
-
-  let speed = typeof rawPoint.speed === 'number' && rawPoint.speed >= 0 ? rawPoint.speed : null;
-  let heading = typeof rawPoint.heading === 'number' && rawPoint.heading >= 0 ? rawPoint.heading : null;
-
-  if ((speed === null || heading === null) && prev) {
-    const prevDt = Math.max(1, (tLast - new Date(prev.timestamp).getTime()) / 1000);
-    const prevDist = calculateHaversineDistance(prev, last);
-    if (speed === null) speed = Math.min(30, prevDist / prevDt);
-    if (heading === null) heading = calculateBearing(prev, last);
-  }
-
-  if (speed !== null && heading !== null && speed >= 0.4) {
-    const predicted = extrapolateCoordinate(last, Math.min(speed * dtSec, 300), heading);
-    const trustWeight = Math.max(0.2, Math.min(0.8, 35 / accuracy));
+  const { speed, heading } = deriveKinematics({ ...rawPoint, timestamp: rawPoint.timestamp || tNow }, last || prev);
+  if (speed >= 0.35 && heading !== null) {
+    const predicted = extrapolateCoordinate(last, Math.min(speed * dtSec, 600), heading);
+    const trustWeight = Math.max(0.25, Math.min(0.85, 45 / accuracy));
     return {
       latitude: Number((predicted.latitude * (1 - trustWeight) + rawPoint.latitude * trustWeight).toFixed(6)),
       longitude: Number((predicted.longitude * (1 - trustWeight) + rawPoint.longitude * trustWeight).toFixed(6)),
-      timestamp: rawPoint.timestamp || new Date().toISOString(),
-      speed, heading, accuracy, isEstimated: true,
+      timestamp: rawPoint.timestamp || new Date().toISOString(), speed, heading, accuracy, isEstimated: accuracy > 220,
     };
   }
-
   return {
     latitude: rawPoint.latitude, longitude: rawPoint.longitude,
-    timestamp: rawPoint.timestamp || new Date().toISOString(),
-    accuracy, isEstimated: accuracy > 100,
+    timestamp: rawPoint.timestamp || new Date().toISOString(), accuracy, isEstimated: accuracy > 220,
+  };
+}
+
+export function estimateNextDeadReckoningPoint(historyPoints = [], nowMs = Date.now(), stepIndex = 1) {
+  if (!Array.isArray(historyPoints) || historyPoints.length === 0) return null;
+  const last = historyPoints[historyPoints.length - 1];
+  const prev = historyPoints.length >= 2 ? historyPoints[historyPoints.length - 2] : null;
+  const lastTimeMs = new Date(last.timestamp || last.timeMs || nowMs).getTime();
+  const elapsedSec = (nowMs - lastTimeMs) / 1000;
+  if (elapsedSec < 10 || elapsedSec > 600) return null;
+
+  const { speed, heading } = deriveKinematics(last, prev);
+  if (speed < 0.35 || heading === null) return null;
+
+  const damping = Math.pow(0.88, Math.max(0, stepIndex - 1));
+  const stepDist = Math.min(250, Math.max(8, speed * Math.min(elapsedSec, 25) * damping));
+  const coords = extrapolateCoordinate(last, stepDist, heading);
+  if (!coords) return null;
+
+  return {
+    latitude: coords.latitude, longitude: coords.longitude,
+    timestamp: new Date(nowMs).toISOString(),
+    speed: Number((speed * damping).toFixed(2)), heading,
+    accuracy: 90, isEstimated: true, label: 'Position estimée (calcul hors-ligne)',
   };
 }
 
@@ -115,16 +135,11 @@ export function bridgeShortSignalGap(historyPoints = [], nextPoint, rules = null
   if (distM < DR_MIN_DIST_M || distM > DR_MAX_DIST_M) return [];
 
   const avgSpeed = distM / dtSec;
-  if (avgSpeed < 0.6 || avgSpeed > 28) return [];
+  if (avgSpeed < 0.35 || avgSpeed > 45) return [];
 
-  const steps = Math.min(5, Math.max(1, Math.floor(distM / 60)));
-  const entryHeading =
-    typeof last.heading === 'number' && last.heading >= 0
-      ? last.heading
-      : prev
-      ? calculateBearing(prev, last)
-      : calculateBearing(last, nextPoint);
-
+  const steps = Math.min(12, Math.max(1, Math.floor(distM / 65)));
+  const { heading: kinHeading } = deriveKinematics(last, prev);
+  const entryHeading = kinHeading !== null ? kinHeading : calculateBearing(last, nextPoint);
   const controlPoint = extrapolateCoordinate(last, distM * 0.45, entryHeading);
   const estimatedPoints = [];
 
@@ -136,7 +151,8 @@ export function bridgeShortSignalGap(historyPoints = [], nextPoint, rules = null
     const timestamp = new Date(Math.round(t1 + (t2 - t1) * u)).toISOString();
     const candidate = {
       latitude: Number(lat.toFixed(6)), longitude: Number(lng.toFixed(6)),
-      timestamp, isEstimated: true, label: 'Position estimée (calcul)',
+      timestamp, speed: Number(avgSpeed.toFixed(2)), heading: entryHeading,
+      isEstimated: true, label: 'Position estimée (calcul)',
     };
     if (!rules || evaluateLocationPoint(candidate, rules).allowed) {
       estimatedPoints.push(candidate);

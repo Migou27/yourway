@@ -114,7 +114,7 @@ export default function HomeScreen({
           <View style={[styles.metricsCard, { backgroundColor: colors.card, borderColor: colors.separator }]}>
             <View style={styles.metricCol}>
               <Text style={[styles.metricValue, { color: colors.primary }]}>{summary.totalDistanceKm} km</Text>
-              <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Aujourd’hui</Text>
+              <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Aujourd’hui · {summary.pointCount || 0} pts</Text>
             </View>
             <View style={[styles.metricCol, styles.metricDivider, { borderColor: colors.separator }]}>
               <Text style={[styles.metricValue, { color: colors.text }]}>{summary.firstActivityTime || '--:--'}</Text>

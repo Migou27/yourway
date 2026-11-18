@@ -3,6 +3,7 @@ import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import { useTheme } from '../context/ThemeContext';
 import { buildTrajectorySegments } from '../utils/deadReckoning';
+import { reportNativeMapLocation } from '../services/locationTask';
 
 const DEFAULT_DELTA = 0.018;
 
@@ -53,9 +54,9 @@ export default function ActivityMapCard({
     }
   }, [center?.latitude, center?.longitude]);
 
-  const ghostSolidColor = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(0,122,255,0.20)';
-  const ghostDashedColor = isDark ? 'rgba(255,159,10,0.35)' : 'rgba(255,149,0,0.35)';
-  const activeDashedColor = isDark ? '#FF9F0A' : '#FF9500';
+  const ghostSolidColor = colors.mapPolylineGhost || (isDark ? 'rgba(10,132,255,0.24)' : 'rgba(0,122,255,0.20)');
+  const ghostDashedColor = colors.mapPolylineGhostDashed || (isDark ? 'rgba(10,132,255,0.16)' : 'rgba(0,122,255,0.15)');
+  const activeDashedColor = colors.mapPolylineDashed || (isDark ? 'rgba(10,132,255,0.55)' : 'rgba(0,122,255,0.52)');
 
   return (
     <View style={[styles.mapContainer, { minHeight: Math.max(540, windowHeight - 75) }]}>
@@ -63,6 +64,9 @@ export default function ActivityMapCard({
         ref={mapRef}
         style={styles.map}
         showsUserLocation={true}
+        onUserLocationChange={(e) => {
+          if (e?.nativeEvent?.coordinate) reportNativeMapLocation(e.nativeEvent.coordinate);
+        }}
         userInterfaceStyle={isDark ? 'dark' : 'light'}
         initialRegion={{
           latitude: center.latitude,
@@ -84,8 +88,8 @@ export default function ActivityMapCard({
             key={`full-seg-${idx}`}
             coordinates={seg.coordinates}
             strokeColor={seg.type === 'dashed' ? ghostDashedColor : ghostSolidColor}
-            strokeWidth={seg.type === 'dashed' ? 3 : 4}
-            lineDashPattern={seg.type === 'dashed' ? [6, 8] : undefined}
+            strokeWidth={seg.type === 'dashed' ? 2 : 3.5}
+            lineDashPattern={seg.type === 'dashed' ? [3, 7] : undefined}
           />
         ))}
 
@@ -94,8 +98,8 @@ export default function ActivityMapCard({
             key={`active-seg-${idx}`}
             coordinates={seg.coordinates}
             strokeColor={seg.type === 'dashed' ? activeDashedColor : colors.mapPolyline}
-            strokeWidth={seg.type === 'dashed' ? 3.5 : 5}
-            lineDashPattern={seg.type === 'dashed' ? [6, 8] : undefined}
+            strokeWidth={seg.type === 'dashed' ? 2.5 : 4.5}
+            lineDashPattern={seg.type === 'dashed' ? [3, 7] : undefined}
           />
         ))}
 

@@ -5,15 +5,25 @@ import {
   calculateHaversineDistance, evaluateLocationPoint, getFirstAndLastActivity,
 } from '../utils/trackingFilters';
 import {
-  calculateBearing, extrapolateCoordinate, refineOrEstimatePoint, bridgeShortSignalGap,
+  refineOrEstimatePoint, bridgeShortSignalGap, estimateNextDeadReckoningPoint,
 } from '../utils/deadReckoning';
 import { STORAGE_KEYS, DEFAULT_WEEKLY_SCHEDULE } from './localStorageService';
 
 export const BACKGROUND_LOCATION_TASK = 'YOURWAY_BG_LOCATION';
+const BEST_ACCURACY =
+  Location.Accuracy?.BestForNavigation || Location.Accuracy?.Highest || Location.Accuracy?.High || Location.Accuracy?.Balanced;
+
 let foregroundTripListener = null;
+let activeRecordFix = null;
 
 export function setForegroundTripListener(listener) {
   foregroundTripListener = typeof listener === 'function' ? listener : null;
+}
+
+export function reportNativeMapLocation(coord) {
+  if (!coord || typeof coord.latitude !== 'number' || typeof coord.longitude !== 'number') return;
+  if (activeRecordFix) activeRecordFix(coord, coord.timestamp || Date.now(), true);
+  else processIncomingLocations([{ coords: coord, timestamp: coord.timestamp || Date.now() }]);
 }
 
 export async function processIncomingLocations(rawLocations = []) {
@@ -41,7 +51,8 @@ export async function processIncomingLocations(rawLocations = []) {
     for (const loc of rawLocations) {
       const coords = loc.coords || loc;
       if (typeof coords.latitude !== 'number' || typeof coords.longitude !== 'number') continue;
-      const timestamp = loc.timestamp ? new Date(loc.timestamp).toISOString() : new Date().toISOString();
+      const rawTs = loc.timestamp || coords.timestamp;
+      const timestamp = rawTs ? new Date(rawTs).toISOString() : new Date().toISOString();
       const dateKey = timestamp.slice(0, 10);
       if (!Array.isArray(dailyTripsMap[dateKey])) dailyTripsMap[dateKey] = [];
       const dayPoints = dailyTripsMap[dateKey];
@@ -49,21 +60,25 @@ export async function processIncomingLocations(rawLocations = []) {
       const refined = refineOrEstimatePoint(
         {
           latitude: coords.latitude, longitude: coords.longitude,
-          accuracy: coords.accuracy, speed: coords.speed, heading: coords.heading, timestamp,
+          accuracy: coords.accuracy, speed: coords.speed, heading: coords.heading,
+          isEstimated: Boolean(loc.isEstimated || coords.isEstimated),
+          label: loc.label || coords.label, timestamp,
         },
         dayPoints
       );
       if (!refined) continue;
 
       const prevPt = dayPoints.length > 0 ? dayPoints[dayPoints.length - 1] : null;
-      if (prevPt) {
+      if (prevPt && !refined.isEstimated) {
         const dtSec = Math.abs(new Date(refined.timestamp).getTime() - new Date(prevPt.timestamp).getTime()) / 1000;
-        if (dtSec < 3 && calculateHaversineDistance(prevPt, refined) < 5) continue;
+        if (dtSec < 2 && calculateHaversineDistance(prevPt, refined) < 3) continue;
       }
       if (!evaluateLocationPoint(refined, rules).allowed) continue;
 
-      const bridged = bridgeShortSignalGap(dayPoints, refined, rules);
-      if (bridged.length > 0) dayPoints.push(...bridged);
+      if (!refined.isEstimated) {
+        const bridged = bridgeShortSignalGap(dayPoints, refined, rules);
+        if (bridged.length > 0) dayPoints.push(...bridged);
+      }
 
       dayPoints.push(refined);
       lastAcceptedPoint = refined;
@@ -93,8 +108,7 @@ export async function checkLocationPermissionsStatus() {
     const fg = await Location.getForegroundPermissionsAsync();
     const bg = await Location.getBackgroundPermissionsAsync();
     return {
-      foreground: fg.status === 'granted',
-      background: bg.status === 'granted',
+      foreground: fg.status === 'granted', background: bg.status === 'granted',
       level: bg.status === 'granted' ? 'always' : fg.status === 'granted' ? 'when_in_use' : 'denied',
     };
   } catch (_err) {
@@ -112,11 +126,9 @@ export async function startBackgroundLocationTracking() {
     const alreadyStarted = await Location.hasStartedLocationUpdatesAsync(BACKGROUND_LOCATION_TASK);
     if (!alreadyStarted) {
       await Location.startLocationUpdatesAsync(BACKGROUND_LOCATION_TASK, {
-        accuracy: Location.Accuracy.High || Location.Accuracy.Balanced,
-        distanceInterval: 15, timeInterval: 15000,
-        activityType: Location.ActivityType.OtherNavigation || Location.ActivityType.Fitness,
+        accuracy: BEST_ACCURACY, distanceInterval: 10, timeInterval: 8000,
+        activityType: Location.ActivityType?.Fitness || Location.ActivityType?.OtherNavigation,
         pausesUpdatesAutomatically: false, showsBackgroundLocationIndicator: true,
-        deferredUpdatesDistance: 30, deferredUpdatesInterval: 15000,
       });
     }
     return { started: true, level: bgPerm?.status === 'granted' ? 'always' : 'when_in_use' };
@@ -135,61 +147,52 @@ export async function stopBackgroundLocationTracking() {
 export async function initForegroundLocationSession(onPositionUpdate) {
   let subscription = null;
   let drTimer = null;
-  let lastFix = null;
-  let prevFix = null;
+  const fixHistory = [];
   let drSteps = 0;
 
-  const recordFix = (coords, timestamp, shouldPersist) => {
-    prevFix = lastFix;
-    lastFix = {
+  const recordFix = (coords, timestamp, shouldPersist = true) => {
+    if (!coords || typeof coords.latitude !== 'number' || typeof coords.longitude !== 'number') return;
+    const prev = fixHistory.length > 0 ? fixHistory[fixHistory.length - 1] : null;
+    if (prev && calculateHaversineDistance(prev, coords) < 2 && Date.now() - prev.timeMs < 1500) return;
+    fixHistory.push({
       latitude: coords.latitude, longitude: coords.longitude,
-      speed: coords.speed, heading: coords.heading, accuracy: coords.accuracy, timeMs: Date.now(),
-    };
-    drSteps = 0;
-    onPositionUpdate(coords, timestamp, shouldPersist);
+      speed: coords.speed, heading: coords.heading, accuracy: coords.accuracy,
+      timestamp: timestamp ? new Date(timestamp).toISOString() : new Date().toISOString(),
+      timeMs: Date.now(),
+    });
+    if (fixHistory.length > 6) fixHistory.shift();
+    if (!coords.isEstimated) drSteps = 0;
+    onPositionUpdate(coords, timestamp || Date.now(), shouldPersist);
   };
+  activeRecordFix = recordFix;
 
   try {
     const perm = await Location.requestForegroundPermissionsAsync();
     if (perm.status !== 'granted') return () => {};
     if (typeof Location.getLastKnownPositionAsync === 'function') {
       const lastKnown = await Location.getLastKnownPositionAsync().catch(() => null);
-      if (lastKnown?.coords) recordFix(lastKnown.coords, lastKnown.timestamp, false);
+      if (lastKnown?.coords) recordFix(lastKnown.coords, lastKnown.timestamp, true);
     }
-    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })
+    Location.getCurrentPositionAsync({ accuracy: BEST_ACCURACY })
       .then((pos) => { if (pos?.coords) recordFix(pos.coords, pos.timestamp, true); })
       .catch(() => {});
     if (typeof Location.watchPositionAsync === 'function') {
       subscription = await Location.watchPositionAsync(
-        { accuracy: Location.Accuracy.High || Location.Accuracy.Balanced, distanceInterval: 15, timeInterval: 10000 },
+        { accuracy: BEST_ACCURACY, distanceInterval: 8, timeInterval: 6000 },
         (pos) => { if (pos?.coords) recordFix(pos.coords, pos.timestamp, true); }
       ).catch(() => null);
     }
     if (process.env.JEST_WORKER_ID === undefined) {
       drTimer = setInterval(() => {
-        if (!lastFix || drSteps >= 3) return;
-        const elapsedSec = (Date.now() - lastFix.timeMs) / 1000;
-        if (elapsedSec < 22 || elapsedSec > 120) return;
-        let speed = typeof lastFix.speed === 'number' && lastFix.speed > 0.6 ? lastFix.speed : 0;
-        let heading = typeof lastFix.heading === 'number' && lastFix.heading >= 0 ? lastFix.heading : null;
-        if ((!speed || heading === null) && prevFix) {
-          const dt = Math.max(1, (lastFix.timeMs - prevFix.timeMs) / 1000);
-          speed = Math.min(15, calculateHaversineDistance(prevFix, lastFix) / dt);
-          heading = calculateBearing(prevFix, lastFix);
-        }
-        if (speed >= 0.7 && heading !== null) {
-          drSteps += 1;
-          const est = extrapolateCoordinate(lastFix, speed * 18 * Math.pow(0.7, drSteps - 1), heading);
-          if (est) {
-            lastFix = { ...lastFix, latitude: est.latitude, longitude: est.longitude, timeMs: Date.now() };
-            onPositionUpdate({ ...est, accuracy: 95, speed: speed * 0.7, heading }, Date.now(), true);
-          }
-        }
-      }, 20000);
+        if (fixHistory.length === 0 || drSteps >= 10) return;
+        const est = estimateNextDeadReckoningPoint(fixHistory, Date.now(), drSteps + 1);
+        if (est) { drSteps += 1; recordFix(est, est.timestamp, true); }
+      }, 12000);
     }
   } catch (_err) {}
 
   return () => {
+    if (activeRecordFix === recordFix) activeRecordFix = null;
     if (drTimer) clearInterval(drTimer);
     if (subscription && typeof subscription.remove === 'function') subscription.remove();
   };

@@ -7,6 +7,7 @@ import {
 import {
   bridgeShortSignalGap,
   buildTrajectorySegments,
+  estimateNextDeadReckoningPoint,
 } from '../../src/utils/deadReckoning';
 
 describe('Tests Unitaires YourWay — trackingFilters.js (Barème Master 2)', () => {
@@ -95,6 +96,16 @@ describe('Tests Unitaires YourWay — trackingFilters.js (Barème Master 2)', ()
     const estimated = bridgeShortSignalGap(history, nextAfterShortLoss);
     expect(estimated.length).toBeGreaterThan(0);
     expect(estimated[0].isEstimated).toBe(true);
+
+    // Extrapolation hors-ligne (mode avion / transports sans speed/heading natifs)
+    const drPoint = estimateNextDeadReckoningPoint(
+      history,
+      new Date('2026-11-16T09:00:45.000Z').getTime(),
+      1
+    );
+    expect(drPoint).not.toBeNull();
+    expect(drPoint.isEstimated).toBe(true);
+    expect(drPoint.latitude).toBeGreaterThan(48.8570);
 
     // Grand saut de 1.5 km après 20 minutes d'inactivité -> segment 'dashed'
     const farPoint = {

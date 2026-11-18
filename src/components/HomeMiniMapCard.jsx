@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import { buildTrajectorySegments } from '../utils/deadReckoning';
+import { reportNativeMapLocation } from '../services/locationTask';
 
 export default function HomeMiniMapCard({
   currentLocation,
@@ -21,7 +22,7 @@ export default function HomeMiniMapCard({
   const lastPoint = points.length > 0 ? points[points.length - 1] : null;
   const centerTarget = lastPoint || currentLocation;
   const segments = useMemo(() => buildTrajectorySegments(points), [points]);
-  const dashedColor = isDark ? '#FF9F0A' : '#FF9500';
+  const dashedColor = colors.mapPolylineDashed || (isDark ? 'rgba(10,132,255,0.55)' : 'rgba(0,122,255,0.52)');
 
   useEffect(() => {
     if (!centerTarget || !mapRef.current) return;
@@ -49,6 +50,9 @@ export default function HomeMiniMapCard({
           ref={mapRef}
           style={styles.map}
           showsUserLocation={true}
+          onUserLocationChange={(e) => {
+            if (e?.nativeEvent?.coordinate) reportNativeMapLocation(e.nativeEvent.coordinate);
+          }}
           userInterfaceStyle={isDark ? 'dark' : 'light'}
           initialRegion={{
             latitude: centerTarget.latitude,
@@ -63,8 +67,8 @@ export default function HomeMiniMapCard({
               key={`mini-seg-${idx}`}
               coordinates={seg.coordinates}
               strokeColor={seg.type === 'dashed' ? dashedColor : colors.mapPolyline}
-              strokeWidth={seg.type === 'dashed' ? 3 : 4}
-              lineDashPattern={seg.type === 'dashed' ? [6, 8] : undefined}
+              strokeWidth={seg.type === 'dashed' ? 2.5 : 4}
+              lineDashPattern={seg.type === 'dashed' ? [3, 7] : undefined}
             />
           ))}
           {exclusionZones

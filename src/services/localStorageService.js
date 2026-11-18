@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const STORAGE_KEYS = {
   ONBOARDING_DONE: '@yourway_onboarding_v2',
-  WEEKLY_SCHEDULE: '@yourway_weekly_schedule_v2',
+  WEEKLY_SCHEDULE: '@yourway_weekly_schedule_v3',
   EXCLUSION_ZONES: '@yourway_exclusion_zones_v2',
   DAILY_TRIPS_MAP: '@yourway_daily_trips_map_v2',
   MOCK_DATA_ENABLED: '@yourway_mock_data_enabled_v2',
@@ -10,17 +10,17 @@ export const STORAGE_KEYS = {
 };
 
 export const DEFAULT_WEEKLY_SCHEDULE = {
-  startHour: '08:00',
-  endHour: '20:00',
+  startHour: '06:00',
+  endHour: '23:00',
   enabled: true,
   days: {
-    monday: { label: 'Lundi', short: 'Lun', enabled: true, useCustomHours: false, startHour: '08:00', endHour: '20:00' },
-    tuesday: { label: 'Mardi', short: 'Mar', enabled: true, useCustomHours: false, startHour: '08:00', endHour: '20:00' },
-    wednesday: { label: 'Mercredi', short: 'Mer', enabled: true, useCustomHours: false, startHour: '08:00', endHour: '20:00' },
-    thursday: { label: 'Jeudi', short: 'Jeu', enabled: true, useCustomHours: false, startHour: '08:00', endHour: '20:00' },
-    friday: { label: 'Vendredi', short: 'Ven', enabled: true, useCustomHours: false, startHour: '08:00', endHour: '20:00' },
-    saturday: { label: 'Samedi', short: 'Sam', enabled: true, useCustomHours: true, startHour: '09:30', endHour: '19:00' },
-    sunday: { label: 'Dimanche', short: 'Dim', enabled: false, useCustomHours: false, startHour: '10:00', endHour: '18:00' },
+    monday: { label: 'Lundi', short: 'Lun', enabled: true, useCustomHours: false, startHour: '06:00', endHour: '23:00' },
+    tuesday: { label: 'Mardi', short: 'Mar', enabled: true, useCustomHours: false, startHour: '06:00', endHour: '23:00' },
+    wednesday: { label: 'Mercredi', short: 'Mer', enabled: true, useCustomHours: false, startHour: '06:00', endHour: '23:00' },
+    thursday: { label: 'Jeudi', short: 'Jeu', enabled: true, useCustomHours: false, startHour: '06:00', endHour: '23:00' },
+    friday: { label: 'Vendredi', short: 'Ven', enabled: true, useCustomHours: false, startHour: '06:00', endHour: '23:00' },
+    saturday: { label: 'Samedi', short: 'Sam', enabled: true, useCustomHours: false, startHour: '06:00', endHour: '23:00' },
+    sunday: { label: 'Dimanche', short: 'Dim', enabled: true, useCustomHours: false, startHour: '06:00', endHour: '23:00' },
   },
 };
 
@@ -115,6 +115,8 @@ export async function saveTrackingEnabled(enabled = true) {
     await AsyncStorage.setItem(STORAGE_KEYS.TRACKING_ENABLED, enabled ? 'true' : 'false');
   } catch (_err) {}
 }
+
+export const saveLocalTrackingEnabled = saveTrackingEnabled;
 
 export async function saveOnboardingDone(done = true) {
   try {
