@@ -55,6 +55,9 @@ export default function HomeScreen({
     ? `${todaySchedule.startHour} – ${todaySchedule.endHour}`
     : 'Jour désactivé';
 
+  const walkKm = summary.walkingDistanceKm ?? 0;
+  const stepsCount = summary.steps ?? 0;
+
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenStateWrapper
@@ -112,17 +115,36 @@ export default function HomeScreen({
           />
 
           <View style={[styles.metricsCard, { backgroundColor: colors.card, borderColor: colors.separator }]}>
-            <View style={styles.metricCol}>
-              <Text style={[styles.metricValue, { color: colors.primary }]}>{summary.totalDistanceKm} km</Text>
-              <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Aujourd’hui · {summary.pointCount || 0} pts</Text>
+            <View style={[styles.walkingHeroRow, { borderBottomColor: colors.separator }]}>
+              <View style={styles.walkingHeroLeft}>
+                <View style={[styles.walkIconBox, { backgroundColor: colors.primaryLight }]}>
+                  <Ionicons name="walk-outline" size={22} color={colors.primary} />
+                </View>
+                <View>
+                  <Text style={[styles.walkingHeroTitle, { color: colors.text }]}>Distance marchée</Text>
+                  <Text style={[styles.walkingHeroSub, { color: colors.textSecondary }]}>
+                    {summary.isHardwarePedometer ? 'Podomètre iPhone' : 'Estimation marche'} · {stepsCount} pas
+                  </Text>
+                </View>
+              </View>
+              <Text style={[styles.walkingHeroValue, { color: colors.primary }]}>{walkKm} km</Text>
             </View>
-            <View style={[styles.metricCol, styles.metricDivider, { borderColor: colors.separator }]}>
-              <Text style={[styles.metricValue, { color: colors.text }]}>{summary.firstActivityTime || '--:--'}</Text>
-              <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Première activité</Text>
-            </View>
-            <View style={styles.metricCol}>
-              <Text style={[styles.metricValue, { color: colors.text }]}>{summary.lastActivityTime || '--:--'}</Text>
-              <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Dernière activité</Text>
+
+            <View style={styles.secondaryMetricsRow}>
+              <View style={styles.metricCol}>
+                <Text style={[styles.metricValue, { color: colors.text }]}>{summary.totalDistanceKm} km</Text>
+                <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
+                  Trajet total · {summary.pointCount || 0} pts
+                </Text>
+              </View>
+              <View style={[styles.metricCol, styles.metricDivider, { borderColor: colors.separator }]}>
+                <Text style={[styles.metricValue, { color: colors.text }]}>{summary.firstActivityTime || '--:--'}</Text>
+                <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Première activité</Text>
+              </View>
+              <View style={styles.metricCol}>
+                <Text style={[styles.metricValue, { color: colors.text }]}>{summary.lastActivityTime || '--:--'}</Text>
+                <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Dernière activité</Text>
+              </View>
             </View>
           </View>
 
@@ -145,15 +167,21 @@ const styles = StyleSheet.create({
   trackingToggleBtn: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 6 },
   trackingToggleText: { fontSize: 14, fontWeight: '600' },
   metricsCard: {
-    flexDirection: 'row',
-    borderRadius: 18,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 14,
-    marginBottom: 14,
+    borderRadius: 18, borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth, marginBottom: 14, overflow: 'hidden',
   },
+  walkingHeroRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  walkingHeroLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  walkIconBox: { width: 40, height: 40, borderRadius: 12, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
+  walkingHeroTitle: { fontSize: 16, fontWeight: '700', letterSpacing: -0.3 },
+  walkingHeroSub: { fontSize: 12, fontVariant: ['tabular-nums'], marginTop: 1 },
+  walkingHeroValue: { fontSize: 26, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -0.6 },
+  secondaryMetricsRow: { flexDirection: 'row', paddingVertical: 12 },
   metricCol: { flex: 1, alignItems: 'center', paddingHorizontal: 6 },
   metricDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth },
-  metricValue: { fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.4 },
-  metricLabel: { fontSize: 12, marginTop: 4 },
+  metricValue: { fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
+  metricLabel: { fontSize: 11, marginTop: 3, textAlign: 'center' },
 });

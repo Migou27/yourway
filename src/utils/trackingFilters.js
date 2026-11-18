@@ -9,12 +9,7 @@ function normalizeCoords(coord) {
   if (!coord || typeof coord !== 'object') return null;
   const latitude = typeof coord.latitude === 'number' ? coord.latitude : coord.lat;
   const longitude = typeof coord.longitude === 'number' ? coord.longitude : coord.lng;
-  if (
-    typeof latitude !== 'number' ||
-    typeof longitude !== 'number' ||
-    Number.isNaN(latitude) ||
-    Number.isNaN(longitude)
-  ) {
+  if (typeof latitude !== 'number' || typeof longitude !== 'number' || Number.isNaN(latitude) || Number.isNaN(longitude)) {
     return null;
   }
   return { latitude, longitude };
@@ -94,14 +89,12 @@ export function getEffectiveDaySchedule(dateOrTime, scheduleConfig = {}) {
   const defaultStart = scheduleConfig.startHour || '08:00';
   const defaultEnd = scheduleConfig.endHour || '20:00';
   const globalEnabled = scheduleConfig.enabled !== false;
-
   const dateObj =
     dateOrTime instanceof Date
       ? dateOrTime
       : typeof dateOrTime === 'string' && !/^\d{1,2}[:h]\d{2}$/i.test(dateOrTime)
       ? new Date(dateOrTime)
       : new Date();
-
   const dayIndex = Number.isNaN(dateObj.getTime()) ? new Date().getDay() : dateObj.getDay();
   const dayKey = DAY_KEYS[dayIndex] || 'monday';
   const dayOverride = scheduleConfig.days && scheduleConfig.days[dayKey];
@@ -112,20 +105,14 @@ export function getEffectiveDaySchedule(dateOrTime, scheduleConfig = {}) {
   if (dayOverride) {
     if (dayOverride.enabled === false) {
       return {
-        dayKey,
-        enabled: false,
-        startHour: dayOverride.startHour || defaultStart,
-        endHour: dayOverride.endHour || defaultEnd,
-        isCustom: Boolean(dayOverride.useCustomHours),
+        dayKey, enabled: false, startHour: dayOverride.startHour || defaultStart,
+        endHour: dayOverride.endHour || defaultEnd, isCustom: Boolean(dayOverride.useCustomHours),
       };
     }
     if (dayOverride.useCustomHours) {
       return {
-        dayKey,
-        enabled: true,
-        startHour: dayOverride.startHour || defaultStart,
-        endHour: dayOverride.endHour || defaultEnd,
-        isCustom: true,
+        dayKey, enabled: true, startHour: dayOverride.startHour || defaultStart,
+        endHour: dayOverride.endHour || defaultEnd, isCustom: true,
       };
     }
   }
@@ -145,10 +132,15 @@ export function formatTimeHHMM(timestamp) {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
-export function getFirstAndLastActivity(points = []) {
+export function getFirstAndLastActivity(points = [], pedometerData = null) {
+  const hwDist = typeof pedometerData?.distanceMeters === 'number' ? pedometerData.distanceMeters : 0;
+  const hwSteps = typeof pedometerData?.steps === 'number' ? pedometerData.steps : 0;
+  const isHw = Boolean(pedometerData?.isHardware && hwDist > 0);
   const empty = {
     firstActivityAt: null, lastActivityAt: null, firstActivityTime: null, lastActivityTime: null,
-    firstPoint: null, lastPoint: null, totalDistanceMeters: 0, totalDistanceKm: 0, pointCount: 0,
+    firstPoint: null, lastPoint: null, totalDistanceMeters: 0, totalDistanceKm: 0,
+    walkingDistanceMeters: Math.round(hwDist), walkingDistanceKm: Number((hwDist / 1000).toFixed(2)),
+    steps: hwSteps, isHardwarePedometer: isHw, pointCount: 0,
   };
   if (!Array.isArray(points) || points.length === 0) return empty;
 
@@ -160,24 +152,33 @@ export function getFirstAndLastActivity(points = []) {
   if (validPoints.length === 0) return empty;
 
   let totalDistanceMeters = 0;
+  let gpsWalkingMeters = 0;
   for (let i = 1; i < validPoints.length; i += 1) {
-    totalDistanceMeters += calculateHaversineDistance(validPoints[i - 1], validPoints[i]);
+    const p1 = validPoints[i - 1];
+    const p2 = validPoints[i];
+    const segDist = calculateHaversineDistance(p1, p2);
+    totalDistanceMeters += segDist;
+    const dtSec = Math.max(1, Math.abs(new Date(p2.timestamp).getTime() - new Date(p1.timestamp).getTime()) / 1000);
+    const speedMs = typeof p2.speed === 'number' && p2.speed > 0 ? p2.speed : segDist / dtSec;
+    if (speedMs <= 2.35 && segDist <= 950) gpsWalkingMeters += segDist;
   }
 
+  const walkM = isHw ? Math.round(hwDist) : Math.round(gpsWalkingMeters);
   const firstPoint = validPoints[0];
   const lastPoint = validPoints[validPoints.length - 1];
   const firstIso = new Date(firstPoint.timestamp).toISOString();
   const lastIso = new Date(lastPoint.timestamp).toISOString();
 
   return {
-    firstActivityAt: firstIso,
-    lastActivityAt: lastIso,
-    firstActivityTime: formatTimeHHMM(firstIso),
-    lastActivityTime: formatTimeHHMM(lastIso),
-    firstPoint,
-    lastPoint,
+    firstActivityAt: firstIso, lastActivityAt: lastIso,
+    firstActivityTime: formatTimeHHMM(firstIso), lastActivityTime: formatTimeHHMM(lastIso),
+    firstPoint, lastPoint,
     totalDistanceMeters: Math.round(totalDistanceMeters),
     totalDistanceKm: Number((totalDistanceMeters / 1000).toFixed(2)),
+    walkingDistanceMeters: walkM,
+    walkingDistanceKm: Number((walkM / 1000).toFixed(2)),
+    steps: isHw ? hwSteps : Math.round(walkM / 0.74),
+    isHardwarePedometer: isHw,
     pointCount: validPoints.length,
   };
 }

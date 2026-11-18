@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { isWithinWeeklySchedule, isInExclusionZone, getFirstAndLastActivity, getEffectiveDaySchedule } from '../utils/trackingFilters';
 import { sendLocalTrackingNotification } from '../services/notificationService';
 import { startBackgroundLocationTracking, stopBackgroundLocationTracking, initForegroundLocationSession, processIncomingLocations, setForegroundTripListener } from '../services/locationTask';
+import { readNativePedometerToday } from '../services/pedometerService';
 import { DEFAULT_WEEKLY_SCHEDULE, DEFAULT_EXCLUSION_ZONES, MOCK_EXCLUSION_ZONES, buildInitialLocalTrips, loadLocalAppState, saveOnboardingDone, saveLocalSchedule, saveLocalExclusionZones, saveLocalDailyTripsMap, saveLocalTrackingEnabled } from '../services/localStorageService';
 
 const DEFAULT_CURRENT_LOCATION = { latitude: 48.8566, longitude: 2.3522 };
@@ -18,6 +19,7 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
   const [isTrackingEnabled, setIsTrackingEnabled] = useState(true);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [currentLocation, setCurrentLocation] = useState(DEFAULT_CURRENT_LOCATION);
+  const [pedometerToday, setPedometerToday] = useState(null);
   const [screenSimState, setScreenSimState] = useState({ isLoading: false, isError: false, isOffline: false });
 
   const stateRef = useRef({ isTrackingEnabled });
@@ -39,8 +41,7 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
         setIsTrackingEnabled(loaded.isTrackingEnabled !== false);
         if (loaded.schedule) {
           setSchedule({
-            ...DEFAULT_WEEKLY_SCHEDULE,
-            ...loaded.schedule,
+            ...DEFAULT_WEEKLY_SCHEDULE, ...loaded.schedule,
             days: { ...DEFAULT_WEEKLY_SCHEDULE.days, ...(loaded.schedule.days || {}) },
           });
         }
@@ -48,9 +49,13 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
         if (loaded.dailyTripsMap) setDailyTripsMap(loaded.dailyTripsMap);
         setIsStorageHydrated(true);
       });
+      readNativePedometerToday().then((ped) => { if (mounted && ped) setPedometerToday(ped); });
     };
 
     syncFromStorage();
+    const pedTimer = setInterval(() => {
+      readNativePedometerToday().then((ped) => { if (mounted && ped) setPedometerToday(ped); });
+    }, 8000);
 
     setForegroundTripListener((updatedMap, latestPoint) => {
       if (!mounted) return;
@@ -74,6 +79,7 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
 
     return () => {
       mounted = false;
+      clearInterval(pedTimer);
       setForegroundTripListener(null);
       cleanupLocation();
       if (appStateSub && typeof appStateSub.remove === 'function') appStateSub.remove();
@@ -91,16 +97,12 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
     setIsMockDataEnabled(true);
     setScreenSimState({ isLoading: false, isError: false, isOffline: false });
     await Promise.all([
-      saveLocalDailyTripsMap(freshTrips, true),
-      saveLocalExclusionZones(MOCK_EXCLUSION_ZONES),
-      saveLocalSchedule(DEFAULT_WEEKLY_SCHEDULE),
+      saveLocalDailyTripsMap(freshTrips, true), saveLocalExclusionZones(MOCK_EXCLUSION_ZONES), saveLocalSchedule(DEFAULT_WEEKLY_SCHEDULE),
     ]);
   };
 
   const clearMockData = async () => {
-    setDailyTripsMap({});
-    setExclusionZones([]);
-    setIsMockDataEnabled(false);
+    setDailyTripsMap({}); setExclusionZones([]); setIsMockDataEnabled(false);
     await Promise.all([saveLocalDailyTripsMap({}, false), saveLocalExclusionZones([])]);
   };
 
@@ -128,8 +130,7 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
       name: (name || '').trim() || `Zone d'exclusion (${parsedRadius}m)`,
       latitude: typeof latitude === 'number' ? latitude : currentLocation.latitude,
       longitude: typeof longitude === 'number' ? longitude : currentLocation.longitude,
-      radius: parsedRadius,
-      enabled: true,
+      radius: parsedRadius, enabled: true,
     };
     setExclusionZones((prev) => { const next = [...prev, newZone]; saveLocalExclusionZones(next); return next; });
     return newZone;
@@ -169,10 +170,12 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
 
   const getActivitySummary = (period = 'day', specificDateKey = null) => {
     const todayKey = new Date().toISOString().slice(0, 10);
+    const activeDate = specificDateKey || availableDates[0] || todayKey;
     const points = period === 'day'
-      ? dailyTripsMap[specificDateKey || availableDates[0] || todayKey] || []
+      ? dailyTripsMap[activeDate] || []
       : (period === 'week' ? availableDates.slice(0, 7) : availableDates).flatMap((d) => dailyTripsMap[d] || []);
-    return { points, ...getFirstAndLastActivity(points) };
+    const usePed = period === 'day' && activeDate === todayKey && !isMockDataEnabled ? pedometerToday : null;
+    return { points, ...getFirstAndLastActivity(points, usePed) };
   };
 
   const refreshData = () => setScreenSimState({ isLoading: false, isError: false, isOffline: false });
@@ -193,6 +196,4 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
   );
 }
 
-export function useTracking() {
-  return useContext(TrackingContext);
-}
+export function useTracking() { return useContext(TrackingContext); }
