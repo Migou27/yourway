@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import ScreenStateWrapper from '../../src/components/ScreenStateWrapper';
 import WeeklyScheduleCard from '../../src/components/WeeklyScheduleCard';
 import ExclusionZoneManager from '../../src/components/ExclusionZoneManager';
+import FavoriteTransitManager from '../../src/components/FavoriteTransitManager';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useExclusionZones } from '../../src/hooks/useExclusionZones';
 
@@ -17,7 +18,7 @@ export default function RulesScreen({
 }) {
   const { colors } = useTheme();
   const { data, status, error, isOffline: hookOffline, refetch, actions } = useExclusionZones();
-  const { schedule, exclusionZones, currentLocation } = data;
+  const { schedule, exclusionZones, favoriteRoutes = [], currentLocation } = data;
   const [localZones, setLocalZones] = useState(null);
 
   const displayedZones = localZones !== null ? localZones : exclusionZones;
@@ -82,6 +83,13 @@ export default function RulesScreen({
             currentLocation={currentLocation}
             onAddZone={handleAddZone}
             onDeleteZone={handleDeleteZone}
+          />
+
+          <FavoriteTransitManager
+            routes={favoriteRoutes}
+            onAddRoute={actions.addFavoriteRoute}
+            onDeleteRoute={actions.removeFavoriteRoute}
+            onToggleRoute={actions.toggleFavoriteRoute}
           />
         </ScrollView>
       </ScreenStateWrapper>

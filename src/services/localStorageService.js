@@ -4,6 +4,7 @@ export const STORAGE_KEYS = {
   ONBOARDING_DONE: '@yourway_onboarding_v2',
   WEEKLY_SCHEDULE: '@yourway_weekly_schedule_v3',
   EXCLUSION_ZONES: '@yourway_exclusion_zones_v2',
+  FAVORITE_ROUTES: '@yourway_favorite_routes_v1',
   DAILY_TRIPS_MAP: '@yourway_daily_trips_map_v2',
   MOCK_DATA_ENABLED: '@yourway_mock_data_enabled_v2',
   TRACKING_ENABLED: '@yourway_tracking_enabled_v2',
@@ -81,10 +82,11 @@ export function buildInitialLocalTrips() {
 
 export async function loadLocalAppState() {
   try {
-    const [onboardingRaw, scheduleRaw, zonesRaw, tripsRaw, mockEnabledRaw, trackingRaw] = await Promise.all([
+    const [onboardingRaw, scheduleRaw, zonesRaw, routesRaw, tripsRaw, mockEnabledRaw, trackingRaw] = await Promise.all([
       AsyncStorage.getItem(STORAGE_KEYS.ONBOARDING_DONE),
       AsyncStorage.getItem(STORAGE_KEYS.WEEKLY_SCHEDULE),
       AsyncStorage.getItem(STORAGE_KEYS.EXCLUSION_ZONES),
+      AsyncStorage.getItem(STORAGE_KEYS.FAVORITE_ROUTES),
       AsyncStorage.getItem(STORAGE_KEYS.DAILY_TRIPS_MAP),
       AsyncStorage.getItem(STORAGE_KEYS.MOCK_DATA_ENABLED),
       AsyncStorage.getItem(STORAGE_KEYS.TRACKING_ENABLED),
@@ -96,6 +98,7 @@ export async function loadLocalAppState() {
       isTrackingEnabled: trackingRaw !== 'false',
       schedule: scheduleRaw ? JSON.parse(scheduleRaw) : null,
       exclusionZones: zonesRaw ? JSON.parse(zonesRaw) : null,
+      favoriteRoutes: routesRaw ? JSON.parse(routesRaw) : null,
       dailyTripsMap: tripsRaw ? JSON.parse(tripsRaw) : null,
     };
   } catch (_err) {
@@ -105,6 +108,7 @@ export async function loadLocalAppState() {
       isTrackingEnabled: true,
       schedule: null,
       exclusionZones: null,
+      favoriteRoutes: null,
       dailyTripsMap: null,
     };
   }
@@ -133,6 +137,12 @@ export async function saveLocalSchedule(schedule) {
 export async function saveLocalExclusionZones(zones) {
   try {
     await AsyncStorage.setItem(STORAGE_KEYS.EXCLUSION_ZONES, JSON.stringify(zones));
+  } catch (_err) {}
+}
+
+export async function saveLocalFavoriteRoutes(routes) {
+  try {
+    await AsyncStorage.setItem(STORAGE_KEYS.FAVORITE_ROUTES, JSON.stringify(routes));
   } catch (_err) {}
 }
 

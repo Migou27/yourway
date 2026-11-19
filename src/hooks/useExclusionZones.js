@@ -15,6 +15,10 @@ export function useExclusionZones() {
     addExclusionZone,
     removeExclusionZone,
     toggleExclusionZone,
+    favoriteRoutes = [],
+    addFavoriteRoute,
+    removeFavoriteRoute,
+    toggleFavoriteRoute,
     currentLocation,
     screenSimState,
     refreshData,
@@ -35,9 +39,10 @@ export function useExclusionZones() {
       schedule,
       todayEffectiveSchedule,
       exclusionZones,
+      favoriteRoutes,
       currentLocation,
     }),
-    [schedule, todayEffectiveSchedule, exclusionZones, currentLocation]
+    [schedule, todayEffectiveSchedule, exclusionZones, favoriteRoutes, currentLocation]
   );
 
   const actions = useMemo(
@@ -47,6 +52,9 @@ export function useExclusionZones() {
       addExclusionZone,
       removeExclusionZone,
       toggleExclusionZone,
+      addFavoriteRoute,
+      removeFavoriteRoute,
+      toggleFavoriteRoute,
     }),
     [
       updateSchedule,
@@ -54,6 +62,9 @@ export function useExclusionZones() {
       addExclusionZone,
       removeExclusionZone,
       toggleExclusionZone,
+      addFavoriteRoute,
+      removeFavoriteRoute,
+      toggleFavoriteRoute,
     ]
   );
 

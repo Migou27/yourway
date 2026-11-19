@@ -1,17 +1,13 @@
 import * as TaskManager from 'expo-task-manager';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
-  calculateHaversineDistance, evaluateLocationPoint, getFirstAndLastActivity,
-} from '../utils/trackingFilters';
-import {
-  refineOrEstimatePoint, bridgeShortSignalGap, estimateNextDeadReckoningPoint,
-} from '../utils/deadReckoning';
+import { calculateHaversineDistance, evaluateLocationPoint, getFirstAndLastActivity } from '../utils/trackingFilters';
+import { refineOrEstimatePoint, bridgeShortSignalGap, estimateNextDeadReckoningPoint } from '../utils/deadReckoning';
+import { matchAndApplyTransitRoute } from '../utils/transitMatcher';
 import { STORAGE_KEYS, DEFAULT_WEEKLY_SCHEDULE } from './localStorageService';
 
 export const BACKGROUND_LOCATION_TASK = 'YOURWAY_BG_LOCATION';
-const BEST_ACCURACY =
-  Location.Accuracy?.BestForNavigation || Location.Accuracy?.Highest || Location.Accuracy?.High || Location.Accuracy?.Balanced;
+const BEST_ACCURACY = Location.Accuracy?.BestForNavigation || Location.Accuracy?.Highest || Location.Accuracy?.High || Location.Accuracy?.Balanced;
 
 let foregroundTripListener = null;
 let activeRecordFix = null;
@@ -29,9 +25,10 @@ export function reportNativeMapLocation(coord) {
 export async function processIncomingLocations(rawLocations = []) {
   if (!Array.isArray(rawLocations) || rawLocations.length === 0) return null;
   try {
-    const [scheduleRaw, zonesRaw, tripsRaw, trackingRaw] = await Promise.all([
+    const [scheduleRaw, zonesRaw, routesRaw, tripsRaw, trackingRaw] = await Promise.all([
       AsyncStorage.getItem(STORAGE_KEYS.WEEKLY_SCHEDULE),
       AsyncStorage.getItem(STORAGE_KEYS.EXCLUSION_ZONES),
+      AsyncStorage.getItem(STORAGE_KEYS.FAVORITE_ROUTES),
       AsyncStorage.getItem(STORAGE_KEYS.DAILY_TRIPS_MAP),
       AsyncStorage.getItem(STORAGE_KEYS.TRACKING_ENABLED),
     ]);
@@ -39,6 +36,7 @@ export async function processIncomingLocations(rawLocations = []) {
 
     const schedule = scheduleRaw ? JSON.parse(scheduleRaw) : DEFAULT_WEEKLY_SCHEDULE;
     const exclusionZones = zonesRaw ? JSON.parse(zonesRaw) : [];
+    const favoriteRoutes = routesRaw ? JSON.parse(routesRaw) : [];
     const dailyTripsMap = tripsRaw ? JSON.parse(tripsRaw) : {};
     const rules = {
       startHour: schedule.startHour, endHour: schedule.endHour,
@@ -57,15 +55,11 @@ export async function processIncomingLocations(rawLocations = []) {
       if (!Array.isArray(dailyTripsMap[dateKey])) dailyTripsMap[dateKey] = [];
       const dayPoints = dailyTripsMap[dateKey];
 
-      const refined = refineOrEstimatePoint(
-        {
-          latitude: coords.latitude, longitude: coords.longitude,
-          accuracy: coords.accuracy, speed: coords.speed, heading: coords.heading,
-          isEstimated: Boolean(loc.isEstimated || coords.isEstimated),
-          label: loc.label || coords.label, timestamp,
-        },
-        dayPoints
-      );
+      const refined = refineOrEstimatePoint({
+        latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy,
+        speed: coords.speed, heading: coords.heading, isEstimated: Boolean(loc.isEstimated || coords.isEstimated),
+        label: loc.label || coords.label, timestamp,
+      }, dayPoints);
       if (!refined) continue;
 
       const prevPt = dayPoints.length > 0 ? dayPoints[dayPoints.length - 1] : null;
@@ -76,8 +70,11 @@ export async function processIncomingLocations(rawLocations = []) {
       if (!evaluateLocationPoint(refined, rules).allowed) continue;
 
       if (!refined.isEstimated) {
-        const bridged = bridgeShortSignalGap(dayPoints, refined, rules);
-        if (bridged.length > 0) dayPoints.push(...bridged);
+        const transit = matchAndApplyTransitRoute(dayPoints, refined, favoriteRoutes, rules);
+        if (!transit.matched) {
+          const bridged = bridgeShortSignalGap(dayPoints, refined, rules);
+          if (bridged.length > 0) dayPoints.push(...bridged);
+        }
       }
 
       dayPoints.push(refined);

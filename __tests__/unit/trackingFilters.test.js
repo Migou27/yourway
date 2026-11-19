@@ -9,6 +9,8 @@ import {
   buildTrajectorySegments,
   estimateNextDeadReckoningPoint,
 } from '../../src/utils/deadReckoning';
+import { matchAndApplyTransitRoute } from '../../src/utils/transitMatcher';
+import { FALLBACK_TRANSIT_LINES } from '../../src/services/transitService';
 
 describe('Tests Unitaires YourWay — trackingFilters.js (Barème Master 2)', () => {
   // Test Unitaire 1 : Haversine & exclusion de zone
@@ -116,5 +118,40 @@ describe('Tests Unitaires YourWay — trackingFilters.js (Barème Master 2)', ()
     const segments = buildTrajectorySegments([...history, farPoint]);
     expect(segments.some((s) => s.type === 'solid')).toBe(true);
     expect(segments.some((s) => s.type === 'dashed')).toBe(true);
+  });
+
+  // Test Unitaire 5 : Détection d'un trajet favori (Transports) & remplacement des points estimés
+  test('5. matchAndApplyTransitRoute : détecte un trajet RER A et remplace les points estimés par le vrai tracé de la ligne', () => {
+    const rerA = FALLBACK_TRANSIT_LINES[0];
+    const favoriteRoutes = [
+      {
+        id: 'fav-rera',
+        lineName: rerA.name,
+        lineCode: rerA.code,
+        enabled: true,
+        stations: rerA.stations,
+      },
+    ];
+
+    // Départ à La Défense + 1 point extrapolé par Dead Reckoning sous terre
+    const dayPoints = [
+      { latitude: 48.8918, longitude: 2.2379, timestamp: '2026-11-16T08:10:00.000Z', isEstimated: false },
+      { latitude: 48.8900, longitude: 2.2450, timestamp: '2026-11-16T08:11:00.000Z', isEstimated: true },
+    ];
+    // Sortie à Châtelet - Les Halles 12 minutes plus tard
+    const exitPoint = {
+      latitude: 48.8617,
+      longitude: 2.3470,
+      timestamp: '2026-11-16T08:22:00.000Z',
+      isEstimated: false,
+    };
+
+    const result = matchAndApplyTransitRoute(dayPoints, exitPoint, favoriteRoutes);
+    expect(result.matched).toBe(true);
+    expect(result.fromStation.name).toBe('La Défense');
+    expect(result.toStation.name).toBe('Châtelet - Les Halles');
+    // Le point estimé a été supprimé et remplacé par les points réels de la ligne RER A
+    expect(dayPoints.some((p) => p.isEstimated)).toBe(false);
+    expect(dayPoints.filter((p) => p.isTransit).length).toBeGreaterThan(3);
   });
 });

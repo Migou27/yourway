@@ -160,7 +160,7 @@ export function getFirstAndLastActivity(points = [], pedometerData = null) {
     totalDistanceMeters += segDist;
     const dtSec = Math.max(1, Math.abs(new Date(p2.timestamp).getTime() - new Date(p1.timestamp).getTime()) / 1000);
     const speedMs = typeof p2.speed === 'number' && p2.speed > 0 ? p2.speed : segDist / dtSec;
-    if (speedMs <= 2.35 && segDist <= 950) gpsWalkingMeters += segDist;
+    if (!p2.isTransit && speedMs <= 2.35 && segDist <= 950) gpsWalkingMeters += segDist;
   }
 
   const walkM = isHw ? Math.round(hwDist) : Math.round(gpsWalkingMeters);

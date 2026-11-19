@@ -28,7 +28,7 @@ export function prepareTrajectory(points = []) {
     const p2 = sorted[i];
     const dist = calculateHaversineDistance(p1, p2);
     const dtSec = Math.abs(new Date(p2.timestamp).getTime() - new Date(p1.timestamp).getTime()) / 1000;
-    const isGap = dist > GAP_DISTANCE_METERS || (dtSec > GAP_TIME_SECONDS && dist > 80);
+    const isGap = !p2?.isTransit && (dist > GAP_DISTANCE_METERS || (dtSec > GAP_TIME_SECONDS && dist > 80));
     segIsGap[i - 1] = isGap;
     cumDist[i] = cumDist[i - 1] + dist;
   }

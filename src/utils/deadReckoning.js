@@ -175,7 +175,7 @@ export function buildTrajectorySegments(points = []) {
     const tCurr = curr?.timestamp ? new Date(curr.timestamp).getTime() : 0;
     const dtSec = tPrev && tCurr ? Math.abs(tCurr - tPrev) / 1000 : 0;
 
-    const isGap = dist > GAP_DISTANCE_METERS || (dtSec > GAP_TIME_SECONDS && dist > 80);
+    const isGap = !curr?.isTransit && (dist > GAP_DISTANCE_METERS || (dtSec > GAP_TIME_SECONDS && dist > 80));
     const edgeType = isGap || prev?.isEstimated || curr?.isEstimated ? 'dashed' : 'solid';
 
     if (edgeType === currentType) {
