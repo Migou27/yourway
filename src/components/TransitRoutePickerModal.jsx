@@ -18,6 +18,7 @@ export default function TransitRoutePickerModal({ visible, onClose, onConfirmRou
   const [loadingLines, setLoadingLines] = useState(false);
   const [selectedLine, setSelectedLine] = useState(null);
   const [stations, setStations] = useState([]);
+  const [trackSegments, setTrackSegments] = useState([]);
   const [loadingStations, setLoadingStations] = useState(false);
   const [stationQuery, setStationQuery] = useState('');
   const [activeSlot, setActiveSlot] = useState('from');
@@ -38,8 +39,8 @@ export default function TransitRoutePickerModal({ visible, onClose, onConfirmRou
     triggerSelectionHaptic();
     setSelectedLine(line); setFromStation(null); setToStation(null);
     setActiveSlot('from'); setStationQuery(''); setLoadingStations(true);
-    const { stations: loaded } = await fetchLineStationsAndGeometry(line);
-    setStations(loaded); setLoadingStations(false);
+    const { stations: loaded, trackSegments: segs } = await fetchLineStationsAndGeometry(line);
+    setStations(loaded); setTrackSegments(segs || []); setLoadingStations(false);
   };
 
   const handlePickStation = (st) => {
@@ -57,8 +58,8 @@ export default function TransitRoutePickerModal({ visible, onClose, onConfirmRou
   }, [stations, stationQuery]);
 
   const previewRoute = useMemo(
-    () => (fromStation && toStation ? buildRouteBetweenStations(stations, fromStation, toStation) : null),
-    [stations, fromStation, toStation]
+    () => (fromStation && toStation ? buildRouteBetweenStations(stations, fromStation, toStation, trackSegments) : null),
+    [stations, fromStation, toStation, trackSegments]
   );
 
   const handleSave = () => {

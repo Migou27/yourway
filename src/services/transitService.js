@@ -1,6 +1,8 @@
-import { calculateHaversineDistance } from '../utils/trackingFilters';
+import { buildRouteBetweenStations } from '../utils/transitGraph';
 
 const IDFM_BASE = 'https://data.iledefrance-mobilites.fr/api/explore/v2.1/catalog/datasets';
+
+export { buildRouteBetweenStations };
 
 export const FALLBACK_TRANSIT_LINES = [
   {
@@ -58,8 +60,10 @@ export const FALLBACK_TRANSIT_LINES = [
       { id: 'tl-2', name: 'Pont Cardinet', latitude: 48.8878, longitude: 2.3141 },
       { id: 'tl-3', name: 'Clichy - Levallois', latitude: 48.8975, longitude: 2.2974 },
       { id: 'tl-4', name: 'Asnières-sur-Seine', latitude: 48.9056, longitude: 2.2831 },
-      { id: 'tl-5', name: 'Courbevoie', latitude: 48.8986, longitude: 2.2564 },
-      { id: 'tl-6', name: 'La Défense', latitude: 48.8918, longitude: 2.2379 },
+      { id: 'tl-5', name: 'Bécon les Bruyères', latitude: 48.9054, longitude: 2.2687 },
+      { id: 'tl-6', name: 'Les Vallées', latitude: 48.9114, longitude: 2.2564 },
+      { id: 'tl-7', name: 'La Garenne-Colombes', latitude: 48.9096, longitude: 2.2398 },
+      { id: 'tl-8', name: 'Nanterre Université', latitude: 48.9014, longitude: 2.2148 },
     ],
   },
   {
@@ -122,78 +126,54 @@ export async function searchTransitLines(query = '', modeFilter = 'ALL') {
 }
 
 export async function fetchLineStationsAndGeometry(line) {
-  if (!line) return { stations: [], trackCoords: [] };
+  if (!line) return { stations: [], trackSegments: [] };
   const fallback = FALLBACK_TRANSIT_LINES.find((l) => l.id === line.id || l.name === line.name);
   const rawLineId = (line.rawId || line.id || '').replace(/^IDFM:/, '');
 
   try {
     const stopsUrl = `${IDFM_BASE}/arrets-lignes/records?limit=100&where=${encodeURIComponent(`id="IDFM:${rawLineId}"`)}`;
-    const shapeUrl = `${IDFM_BASE}/traces-du-reseau-ferre-idf/records?limit=15&where=${encodeURIComponent(`idrefligc="${rawLineId}"`)}`;
+    const shapeUrl = `${IDFM_BASE}/traces-du-reseau-ferre-idf/records?limit=100&where=${encodeURIComponent(`idrefligc="${rawLineId}"`)}`;
     const [stopsRes, shapeRes] = await Promise.all([fetch(stopsUrl).catch(() => null), fetch(shapeUrl).catch(() => null)]);
 
     let stations = [];
     if (stopsRes && stopsRes.ok) {
       const stopsJson = await stopsRes.json();
-      const seen = new Set();
-      stations = (stopsJson.results || [])
-        .filter((s) => s.stop_name && s.stop_lat && s.stop_lon)
-        .map((s, idx) => ({ id: s.stop_id || `st-${idx}`, name: s.stop_name, latitude: Number(s.stop_lat), longitude: Number(s.stop_lon) }))
-        .filter((s) => {
-          const key = s.name.toLowerCase();
-          if (seen.has(key)) return false;
-          seen.add(key);
-          return !Number.isNaN(s.latitude) && !Number.isNaN(s.longitude);
-        });
+      const byName = new Map();
+      for (const s of stopsJson.results || []) {
+        if (!s.stop_name || !s.stop_lat || !s.stop_lon) continue;
+        const name = s.stop_name.trim();
+        const key = name.toLowerCase();
+        const lat = Number(s.stop_lat);
+        const lon = Number(s.stop_lon);
+        if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
+        if (!byName.has(key)) {
+          byName.set(key, { id: s.stop_id || key, name, latitude: lat, longitude: lon, count: 1 });
+        } else {
+          const cur = byName.get(key);
+          cur.latitude = (cur.latitude * cur.count + lat) / (cur.count + 1);
+          cur.longitude = (cur.longitude * cur.count + lon) / (cur.count + 1);
+          cur.count += 1;
+        }
+      }
+      stations = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
     }
     if (stations.length < 2 && fallback) stations = fallback.stations;
 
-    const trackCoords = [];
+    const trackSegments = [];
     if (shapeRes && shapeRes.ok) {
       const shapeJson = await shapeRes.json();
       for (const rec of shapeJson.results || []) {
         const geom = rec.geo_shape?.geometry;
-        const pts = geom?.type === 'LineString' ? geom.coordinates : geom?.type === 'MultiLineString' ? geom.coordinates.flat() : [];
-        pts.forEach(([lng, lat]) => trackCoords.push({ latitude: lat, longitude: lng }));
+        const lines = geom?.type === 'LineString' ? [geom.coordinates] : geom?.type === 'MultiLineString' ? geom.coordinates : [];
+        for (const coords of lines) {
+          if (Array.isArray(coords) && coords.length >= 2) {
+            trackSegments.push(coords.map(([lng, lat]) => ({ latitude: Number(lat), longitude: Number(lng) })));
+          }
+        }
       }
     }
-    return { stations, trackCoords };
+    return { stations, trackSegments };
   } catch (_err) {
-    return { stations: fallback ? fallback.stations : [], trackCoords: [] };
+    return { stations: fallback ? fallback.stations : [], trackSegments: [] };
   }
-}
-
-export function buildRouteBetweenStations(stations = [], fromStation, toStation) {
-  if (!fromStation || !toStation) return { orderedStations: [], pathCoords: [], distanceKm: 0 };
-  const idxA = stations.findIndex((s) => s.id === fromStation.id || s.name === fromStation.name);
-  const idxB = stations.findIndex((s) => s.id === toStation.id || s.name === toStation.name);
-
-  let orderedStations = [fromStation, toStation];
-  if (idxA !== -1 && idxB !== -1 && idxA !== idxB) {
-    orderedStations = idxA < idxB ? stations.slice(idxA, idxB + 1) : stations.slice(idxB, idxA + 1).reverse();
-  }
-
-  const pathCoords = [];
-  let totalMeters = 0;
-  for (let i = 0; i < orderedStations.length; i += 1) {
-    const curr = orderedStations[i];
-    if (i > 0) {
-      const prev = orderedStations[i - 1];
-      const segDist = calculateHaversineDistance(prev, curr);
-      totalMeters += segDist;
-      const steps = Math.min(8, Math.max(2, Math.floor(segDist / 180)));
-      for (let s = 1; s < steps; s += 1) {
-        const r = s / steps;
-        pathCoords.push({
-          latitude: Number((prev.latitude + (curr.latitude - prev.latitude) * r).toFixed(6)),
-          longitude: Number((prev.longitude + (curr.longitude - prev.longitude) * r).toFixed(6)),
-          stationName: curr.name,
-        });
-      }
-    }
-    pathCoords.push({
-      latitude: Number(curr.latitude.toFixed(6)), longitude: Number(curr.longitude.toFixed(6)),
-      stationName: curr.name, isStation: true,
-    });
-  }
-  return { orderedStations, pathCoords, distanceKm: Number((totalMeters / 1000).toFixed(2)) };
 }

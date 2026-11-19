@@ -1,22 +1,40 @@
 import { calculateHaversineDistance, evaluateLocationPoint } from './trackingFilters';
-import { buildRouteBetweenStations } from '../services/transitService';
+import { buildRouteBetweenStations } from './transitGraph';
 
 const STATION_RADIUS_METERS = 360;
 const MIN_TRANSIT_DURATION_SEC = 20;
 const MAX_TRANSIT_DURATION_SEC = 5400;
 
-function findNearestStationIndex(point, stations = [], maxRadius = STATION_RADIUS_METERS) {
-  if (!point || !Array.isArray(stations)) return -1;
+function findNearestIndex(point, list = [], maxRadius = Infinity) {
+  if (!point || !Array.isArray(list)) return -1;
   let bestIdx = -1;
   let bestDist = maxRadius;
-  for (let i = 0; i < stations.length; i += 1) {
-    const dist = calculateHaversineDistance(point, stations[i]);
+  for (let i = 0; i < list.length; i += 1) {
+    const dist = calculateHaversineDistance(point, list[i]);
     if (dist <= bestDist) {
       bestDist = dist;
       bestIdx = i;
     }
   }
   return bestIdx;
+}
+
+function extractSubTrack(route, stationA, stationB) {
+  if (Array.isArray(route.pathCoords) && route.pathCoords.length >= 2) {
+    const pIdxA = findNearestIndex(stationA, route.pathCoords);
+    const pIdxB = findNearestIndex(stationB, route.pathCoords);
+    if (pIdxA !== -1 && pIdxB !== -1 && pIdxA !== pIdxB) {
+      const sliced = pIdxA < pIdxB
+        ? route.pathCoords.slice(pIdxA, pIdxB + 1)
+        : route.pathCoords.slice(pIdxB, pIdxA + 1).reverse();
+      let distM = 0;
+      for (let i = 1; i < sliced.length; i += 1) {
+        distM += calculateHaversineDistance(sliced[i - 1], sliced[i]);
+      }
+      return { pathCoords: sliced, distanceKm: Number((distM / 1000).toFixed(2)) };
+    }
+  }
+  return buildRouteBetweenStations(route.stations, stationA, stationB);
 }
 
 /**
@@ -46,7 +64,6 @@ export function matchAndApplyTransitRoute(
   );
   if (activeRoutes.length === 0) return { matched: false, injectedCount: 0 };
 
-  // Remonte avant les points extrapolés (isEstimated: true) pour retrouver le point d'entrée en station
   let anchorIdx = dayPoints.length - 1;
   while (anchorIdx > 0 && dayPoints[anchorIdx]?.isEstimated) {
     anchorIdx -= 1;
@@ -62,23 +79,21 @@ export function matchAndApplyTransitRoute(
   }
 
   for (const route of activeRoutes) {
-    const idxA = findNearestStationIndex(anchorPoint, route.stations);
+    const idxA = findNearestIndex(anchorPoint, route.stations, STATION_RADIUS_METERS);
     if (idxA === -1) continue;
 
-    const idxB = findNearestStationIndex(nextPoint, route.stations);
+    const idxB = findNearestIndex(nextPoint, route.stations, STATION_RADIUS_METERS);
     if (idxB === -1 || idxA === idxB) continue;
 
     const stationA = route.stations[idxA];
     const stationB = route.stations[idxB];
-    const subRoute = buildRouteBetweenStations(route.stations, stationA, stationB);
+    const subRoute = extractSubTrack(route, stationA, stationB);
     const railDistMeters = subRoute.distanceKm * 1000;
     if (railDistMeters < 150) continue;
 
     const avgSpeedMs = railDistMeters / dtSec;
-    // Vitesse moyenne plausible en transport en commun (4,3 km/h à 230 km/h)
     if (avgSpeedMs < 1.2 || avgSpeedMs > 65) continue;
 
-    // Supprime les points calculés par Dead Reckoning depuis l'entrée dans la station A
     dayPoints.splice(anchorIdx + 1);
 
     const path = subRoute.pathCoords || [];

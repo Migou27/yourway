@@ -10,7 +10,7 @@ import {
   estimateNextDeadReckoningPoint,
 } from '../../src/utils/deadReckoning';
 import { matchAndApplyTransitRoute } from '../../src/utils/transitMatcher';
-import { FALLBACK_TRANSIT_LINES } from '../../src/services/transitService';
+import { FALLBACK_TRANSIT_LINES, buildRouteBetweenStations } from '../../src/services/transitService';
 
 describe('Tests Unitaires YourWay — trackingFilters.js (Barème Master 2)', () => {
   // Test Unitaire 1 : Haversine & exclusion de zone
@@ -153,5 +153,19 @@ describe('Tests Unitaires YourWay — trackingFilters.js (Barème Master 2)', ()
     // Le point estimé a été supprimé et remplacé par les points réels de la ligne RER A
     expect(dayPoints.some((p) => p.isEstimated)).toBe(false);
     expect(dayPoints.filter((p) => p.isTransit).length).toBeGreaterThan(3);
+
+    // Vérification du graphe ferroviaire (Dijkstra) entre Auber et Vincennes (5 arrêts, ~9-11 km)
+    const auber = rerA.stations.find((s) => s.name === 'Auber');
+    const vincennes = rerA.stations.find((s) => s.name === 'Vincennes');
+    const segments = [];
+    for (let i = 1; i < rerA.stations.length; i += 1) {
+      segments.push([rerA.stations[i - 1], rerA.stations[i]]);
+    }
+    // Même si la liste des stations de l'API est dans le désordre et comporte d'autres branches
+    const shuffledStations = [...rerA.stations].reverse();
+    const built = buildRouteBetweenStations(shuffledStations, auber, vincennes, segments);
+    expect(built.orderedStations.length).toBe(5);
+    expect(built.distanceKm).toBeGreaterThan(7);
+    expect(built.distanceKm).toBeLessThan(15);
   });
 });
