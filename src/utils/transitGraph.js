@@ -1,10 +1,5 @@
 import { calculateHaversineDistance } from './trackingFilters';
 
-/**
- * Construit le graphe ferroviaire topologique à partir des segments GeoJSON
- * (traces-du-reseau-ferre-idf) et calcule le plus court chemin réel (Dijkstra)
- * entre fromStation et toStation (gère les lignes à fourches comme RER A / Ligne L).
- */
 export function buildRouteBetweenStations(
   stations = [],
   fromStation,
@@ -14,13 +9,83 @@ export function buildRouteBetweenStations(
   if (!fromStation || !toStation) {
     return { orderedStations: [], pathCoords: [], distanceKm: 0 };
   }
-
   if (Array.isArray(trackSegments) && trackSegments.length > 0) {
     const graphResult = solveWithTrackSegments(stations, fromStation, toStation, trackSegments);
     if (graphResult) return graphResult;
   }
-
   return solveWithOrderedStations(stations, fromStation, toStation);
+}
+
+/**
+ * Projette les gares intermédiaires sur un tracé ferroviaire continu (ex: BRouter Rail)
+ * et échantillonne proprement la géométrie GPS.
+ */
+export function projectStationsOnRailTrack(
+  rawRailCoords = [],
+  trackLengthMeters = 0,
+  stations = [],
+  fromStation,
+  toStation
+) {
+  if (!fromStation || !toStation || !Array.isArray(rawRailCoords) || rawRailCoords.length < 2) {
+    return buildRouteBetweenStations(stations, fromStation, toStation);
+  }
+
+  const matched = [];
+  for (const st of stations) {
+    let bestIdx = -1;
+    let bestD = 380;
+    for (let i = 0; i < rawRailCoords.length; i += 1) {
+      const d = calculateHaversineDistance(st, rawRailCoords[i]);
+      if (d < bestD) { bestD = d; bestIdx = i; }
+    }
+    if (bestIdx !== -1) matched.push({ st, bestIdx });
+  }
+  matched.sort((a, b) => a.bestIdx - b.bestIdx);
+
+  const orderedStations = [fromStation];
+  for (const m of matched) {
+    if (!orderedStations.some((x) => x.name.toLowerCase() === m.st.name.toLowerCase())) {
+      orderedStations.push(m.st);
+    }
+  }
+  if (!orderedStations.some((x) => x.name.toLowerCase() === toStation.name.toLowerCase())) {
+    orderedStations.push(toStation);
+  }
+
+  let totalM = trackLengthMeters;
+  if (!totalM || totalM <= 0) {
+    totalM = 0;
+    for (let i = 1; i < rawRailCoords.length; i += 1) {
+      totalM += calculateHaversineDistance(rawRailCoords[i - 1], rawRailCoords[i]);
+    }
+  }
+
+  const minStepMeters = Math.max(90, Math.min(1800, Math.floor(totalM / 90)));
+  const pathCoords = [];
+  for (let i = 0; i < rawRailCoords.length; i += 1) {
+    const pt = rawRailCoords[i];
+    const isEnd = i === 0 || i === rawRailCoords.length - 1;
+    if (isEnd || calculateHaversineDistance(pathCoords[pathCoords.length - 1], pt) >= minStepMeters) {
+      let nearSt = toStation.name;
+      let minD = Infinity;
+      for (const st of orderedStations) {
+        const d = calculateHaversineDistance(pt, st);
+        if (d < minD) { minD = d; nearSt = st.name; }
+      }
+      pathCoords.push({
+        latitude: Number(pt.latitude.toFixed(6)),
+        longitude: Number(pt.longitude.toFixed(6)),
+        stationName: nearSt,
+      });
+    }
+  }
+
+  return {
+    orderedStations,
+    pathCoords,
+    distanceKm: Number((totalM / 1000).toFixed(2)),
+  };
 }
 
 function solveWithTrackSegments(stations, fromStation, toStation, trackSegments) {
@@ -38,13 +103,10 @@ function solveWithTrackSegments(stations, fromStation, toStation, trackSegments)
     const u = getOrAddNode(seg[0]);
     const v = getOrAddNode(seg[seg.length - 1]);
     let len = 0;
-    for (let i = 1; i < seg.length; i += 1) {
-      len += calculateHaversineDistance(seg[i - 1], seg[i]);
-    }
+    for (let i = 1; i < seg.length; i += 1) len += calculateHaversineDistance(seg[i - 1], seg[i]);
     nodes[u].adj.push({ to: v, weight: len, coords: seg });
     nodes[v].adj.push({ to: u, weight: len, coords: [...seg].reverse() });
   }
-
   if (nodes.length < 2) return null;
 
   const nearestNode = (st) => {
@@ -78,61 +140,19 @@ function solveWithTrackSegments(stations, fromStation, toStation, trackSegments)
       }
     }
   }
-
   if (dArr[endNode] === Infinity) return null;
 
-  const pathNodes = [];
   const edges = [];
   let cur = endNode;
   while (cur !== null && prev[cur]) {
     edges.push(prev[cur]);
-    pathNodes.push(cur);
     cur = prev[cur].from;
   }
-  pathNodes.push(startNode);
-  pathNodes.reverse();
   edges.reverse();
-
-  const orderedStations = [fromStation];
-  for (const nIdx of pathNodes) {
-    let bestSt = null;
-    let bestD = 380;
-    for (const st of stations) {
-      const d = calculateHaversineDistance(st, nodes[nIdx]);
-      if (d < bestD) { bestD = d; bestSt = st; }
-    }
-    if (bestSt && !orderedStations.some((x) => x.name.toLowerCase() === bestSt.name.toLowerCase())) {
-      orderedStations.push(bestSt);
-    }
-  }
-  if (!orderedStations.some((x) => x.name.toLowerCase() === toStation.name.toLowerCase())) {
-    orderedStations.push(toStation);
-  }
-
   const rawCoords = [];
   for (const e of edges) rawCoords.push(...e.coords);
-  const pathCoords = [];
-  for (const pt of rawCoords) {
-    if (pathCoords.length === 0 || calculateHaversineDistance(pathCoords[pathCoords.length - 1], pt) >= 90) {
-      let nearSt = orderedStations[orderedStations.length - 1].name;
-      let minD = Infinity;
-      for (const st of orderedStations) {
-        const d = calculateHaversineDistance(pt, st);
-        if (d < minD) { minD = d; nearSt = st.name; }
-      }
-      pathCoords.push({
-        latitude: Number(pt.latitude.toFixed(6)),
-        longitude: Number(pt.longitude.toFixed(6)),
-        stationName: nearSt,
-      });
-    }
-  }
 
-  return {
-    orderedStations,
-    pathCoords,
-    distanceKm: Number((dArr[endNode] / 1000).toFixed(2)),
-  };
+  return projectStationsOnRailTrack(rawCoords, dArr[endNode], stations, fromStation, toStation);
 }
 
 function solveWithOrderedStations(stations, fromStation, toStation) {
@@ -167,6 +187,5 @@ function solveWithOrderedStations(stations, fromStation, toStation) {
       stationName: curr.name, isStation: true,
     });
   }
-
   return { orderedStations, pathCoords, distanceKm: Number((totalMeters / 1000).toFixed(2)) };
 }
