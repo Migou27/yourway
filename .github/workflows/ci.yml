@@ -28,10 +28,11 @@ jobs:
             exit 1
           fi
 
-      - name: Check Zero Tracked Secrets
+      - name: Check Zero Tracked Secrets (.env*)
         run: |
-          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
-            echo "Error: .env file must not be tracked in Git."
+          ENV_FILES=$(git ls-files ".env*" "**/.env*")
+          if [ -n "$ENV_FILES" ]; then
+            echo "Error: Environment files ($ENV_FILES) must not be tracked in Git."
             exit 1
           fi
 

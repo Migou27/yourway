@@ -44,9 +44,8 @@ Projet final **Master 2 Développement Mobile**.
 # 1. Installer les dépendances
 npm install --legacy-peer-deps
 
-# 2. Configurer les variables d'environnement (aucune clé secrète dans Git)
-cp .env.example .env
-# Renseigner EXPO_PUBLIC_SUPABASE_URL et EXPO_PUBLIC_SUPABASE_ANON_KEY dans .env
+# 2. Configurer les variables d'environnement (aucun fichier .env* dans Git)
+# Créer un fichier .env à la racine avec EXPO_PUBLIC_SUPABASE_URL et EXPO_PUBLIC_SUPABASE_ANON_KEY
 
 # 3. Lancer le serveur de développement ou compiler sur iOS
 npm start
@@ -98,7 +97,7 @@ yourway/
 ## 4. Checklist Qualité & Sécurité
 
 - [x] **Pipeline CI GitHub Actions** : vérification automatique à chaque tag de version (`v*`) (absence de fichiers `.ts`/`.tsx`, absence de secrets `.env` suivis par Git, exécution des tests Jest).
-- [x] **Aucune clé secrète dans Git** : configuration via `.env` (ignoré par `.gitignore`) et `.env.example`.
+- [x] **Aucune clé secrète ni fichier `.env*` dans Git** : tous les fichiers `.env` et `.env.*` sont strictement ignorés par `.gitignore` et bloqués par la CI.
 - [x] **Row Level Security (RLS) sur 100 % des tables Supabase** (`profiles`, `exclusion_zones`, `daily_trips`, `location_points`) avec isolation stricte `auth.uid() = user_id`.
 - [x] **Droit à l'oubli RGPD** : suppression en cascade du compte et des données Cloud via la RPC `delete_user_account()` + purge locale instantanée.
 - [x] **Accessibilité & Design iOS** : cibles tactiles $\ge 44 \times 44\text{pt}$, labels VoiceOver, `tabular-nums`, retours haptiques, mode clair/sombre dynamique et gestion des 5 états d'écran (`ScreenStateWrapper`).

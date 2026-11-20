@@ -11,10 +11,9 @@ expo-env.d.ts
 ios/
 android/
 
-# Environment variables (Security Checklist: never commit secrets)
+# Environment variables (Security Checklist: never commit any .env* file)
 .env
 .env.*
-!.env.example
 
 # Hors-repo project documents, AI instructions, skills & roadmap
 documents/
