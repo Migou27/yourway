@@ -97,7 +97,7 @@ yourway/
 
 ## 4. Checklist Qualité & Sécurité
 
-- [x] **Pipeline CI GitHub Actions** : vérification automatique à chaque `push` / `pull_request` (absence de fichiers `.ts`/`.tsx`, absence de secrets `.env` suivis par Git, exécution des tests Jest).
+- [x] **Pipeline CI GitHub Actions** : vérification automatique à chaque tag de version (`v*`) (absence de fichiers `.ts`/`.tsx`, absence de secrets `.env` suivis par Git, exécution des tests Jest).
 - [x] **Aucune clé secrète dans Git** : configuration via `.env` (ignoré par `.gitignore`) et `.env.example`.
 - [x] **Row Level Security (RLS) sur 100 % des tables Supabase** (`profiles`, `exclusion_zones`, `daily_trips`, `location_points`) avec isolation stricte `auth.uid() = user_id`.
 - [x] **Droit à l'oubli RGPD** : suppression en cascade du compte et des données Cloud via la RPC `delete_user_account()` + purge locale instantanée.
