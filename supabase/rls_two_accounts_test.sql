@@ -1,44 +1,36 @@
 -- ============================================================================
--- SCRIPT DE VÉRIFICATION D'ISOLATION RLS ENTRE 2 COMPTES + COMPTE DE DÉMO
--- Valide le critère : "Connexion, règles d'accès testées avec 2 comptes, suppression du compte"
+-- SCRIPT DE VÉRIFICATION D'ISOLATION RLS ENTRE 2 COMPTES (MIROIR CHIFFRÉ E2EE)
 -- ============================================================================
 
 BEGIN;
-
--- 1. Simulation de 2 comptes utilisateurs distincts (Compte A & Compte B)
--- Utilisé dans l'éditeur SQL Supabase pour prouver l'isolation RLS lors de la revue technique (3 min).
 
 DO $$
 DECLARE
   user_a UUID := '11111111-1111-1111-1111-111111111111';
   user_b UUID := '22222222-2222-2222-2222-222222222222';
-  zones_visible_by_b INTEGER;
+  trips_visible_by_b INTEGER;
 BEGIN
-  -- Création des utilisateurs de test dans auth.users s'ils n'existent pas
   INSERT INTO auth.users (id, email, raw_user_meta_data)
   VALUES
     (user_a, 'compte.a@yourway.app', '{"full_name": "Utilisateur A"}'),
     (user_b, 'compte.b@yourway.app', '{"full_name": "Utilisateur B"}')
   ON CONFLICT (id) DO NOTHING;
 
-  -- Insertion d'une zone privée pour l'Utilisateur A
-  INSERT INTO public.exclusion_zones (user_id, name, lat, lng, radius)
-  VALUES (user_a, 'Domicile Secret A', 48.8584, 2.3488, 200);
+  INSERT INTO public.daily_trips (user_id, date, encrypted_payload)
+  VALUES
+    (user_a, '2026-11-20', 'yw1:0123456789abcdef0123456789abcdef:hmac_a:cipher_a'),
+    (user_b, '2026-11-20', 'yw1:fedcba9876543210fedcba9876543210:hmac_b:cipher_b')
+  ON CONFLICT (user_id, date) DO NOTHING;
 
-  -- Insertion d'une zone privée pour l'Utilisateur B
-  INSERT INTO public.exclusion_zones (user_id, name, lat, lng, radius)
-  VALUES (user_b, 'Domicile Secret B', 45.7640, 4.8357, 250);
-
-  -- Simulation d'une requête authentifiée en tant que user_b
   PERFORM set_config('request.jwt.claim.sub', user_b::text, true);
   PERFORM set_config('role', 'authenticated', true);
 
-  SELECT count(*) INTO zones_visible_by_b
-  FROM public.exclusion_zones
+  SELECT count(*) INTO trips_visible_by_b
+  FROM public.daily_trips
   WHERE user_id = user_a;
 
-  IF zones_visible_by_b > 0 THEN
-    RAISE EXCEPTION 'ÉCHEC RLS : Le compte B peut voir les données du compte A !';
+  IF trips_visible_by_b > 0 THEN
+    RAISE EXCEPTION 'ÉCHEC RLS : Le compte B peut voir les trajets chiffrés du compte A !';
   END IF;
 END $$;
 

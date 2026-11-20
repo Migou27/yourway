@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { supabase, isSupabaseConfigured } from '../services/supabase';
+import { supabase, isCloudSyncEnabled } from '../services/supabase';
+import { initializeUserVaultKey, clearUserVaultKey, flushSyncQueue } from '../services/trackingSync';
 
 const AUTH_STORAGE_KEY = '@yourway_auth_user';
 
@@ -30,23 +31,11 @@ export function AuthProvider({ children, initialUser = null }) {
 
   useEffect(() => {
     let isMounted = true;
-    async function restoreSession() {
-      if (initialUser) {
-        return;
-      }
-      try {
-        const saved = await AsyncStorage.getItem(AUTH_STORAGE_KEY);
-        if (isMounted && saved) {
-          setUser(JSON.parse(saved));
-        }
-      } catch (_err) {
-        // Ignore storage read failure
-      }
-    }
-    restoreSession();
-    return () => {
-      isMounted = false;
-    };
+    if (initialUser) return undefined;
+    AsyncStorage.getItem(AUTH_STORAGE_KEY)
+      .then((saved) => { if (isMounted && saved) setUser(JSON.parse(saved)); })
+      .catch(() => {});
+    return () => { isMounted = false; };
   }, [initialUser]);
 
   const signIn = async (email, password) => {
@@ -57,11 +46,10 @@ export function AuthProvider({ children, initialUser = null }) {
 
     setIsAuthLoading(true);
     try {
-      if (isSupabaseConfigured && supabase) {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: trimmedEmail,
-          password,
-        });
+      await initializeUserVaultKey(password, trimmedEmail);
+
+      if (isCloudSyncEnabled && supabase) {
+        const { data, error } = await supabase.auth.signInWithPassword({ email: trimmedEmail, password });
         if (error) {
           setIsAuthLoading(false);
           return { error: error.message };
@@ -74,11 +62,11 @@ export function AuthProvider({ children, initialUser = null }) {
         };
         setUser(loggedUser);
         await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(loggedUser));
+        flushSyncQueue(loggedUser.id).catch(() => {});
         setIsAuthLoading(false);
         return { error: null };
       }
 
-      // Fallback local multi-comptes si Supabase n'est pas configuré dans .env
       const localUser = {
         id: `user-${trimmedEmail}`,
         email: trimmedEmail,
@@ -103,13 +91,13 @@ export function AuthProvider({ children, initialUser = null }) {
 
     setIsAuthLoading(true);
     try {
-      if (isSupabaseConfigured && supabase) {
+      await initializeUserVaultKey(password, trimmedEmail);
+
+      if (isCloudSyncEnabled && supabase) {
         const { data, error } = await supabase.auth.signUp({
           email: trimmedEmail,
           password,
-          options: {
-            data: { full_name: fullName || trimmedEmail.split('@')[0] },
-          },
+          options: { data: { full_name: fullName || trimmedEmail.split('@')[0] } },
         });
         if (error) {
           setIsAuthLoading(false);
@@ -123,6 +111,7 @@ export function AuthProvider({ children, initialUser = null }) {
         };
         setUser(createdUser);
         await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(createdUser));
+        flushSyncQueue(createdUser.id).catch(() => {});
         setIsAuthLoading(false);
         return { error: null };
       }
@@ -145,37 +134,25 @@ export function AuthProvider({ children, initialUser = null }) {
 
   const signInWithDemo = async () => {
     setUser(DEMO_USER);
-    try {
-      await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(DEMO_USER));
-    } catch (_err) {
-      // Ignore storage error
-    }
+    await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(DEMO_USER)).catch(() => {});
   };
 
   const signOut = async () => {
     try {
-      if (isSupabaseConfigured && supabase) {
-        await supabase.auth.signOut();
-      }
+      if (isCloudSyncEnabled && supabase) await supabase.auth.signOut();
+      await clearUserVaultKey();
       await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
-    } catch (_err) {
-      // Ignore
-    }
+    } catch (_err) {}
     setUser(null);
   };
 
-  /**
-   * Suppression définitive du compte (RGPD / Checklist Master 2).
-   * Appelle la fonction RPC PostgreSQL `delete_user_account()` sur Supabase.
-   */
   const deleteAccount = async () => {
     try {
-      if (isSupabaseConfigured && supabase && user && !user.isDemo) {
+      if (isCloudSyncEnabled && supabase && user && !user.isDemo) {
         const { error } = await supabase.rpc('delete_user_account');
-        if (error) {
-          return { error: error.message };
-        }
+        if (error) return { error: error.message };
       }
+      await clearUserVaultKey();
       await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
       setUser(null);
       return { error: null };
@@ -186,15 +163,8 @@ export function AuthProvider({ children, initialUser = null }) {
 
   const value = useMemo(
     () => ({
-      user,
-      isAuthenticated: Boolean(user),
-      isDemo: Boolean(user?.isDemo),
-      isAuthLoading,
-      signIn,
-      signUp,
-      signInWithDemo,
-      signOut,
-      deleteAccount,
+      user, isAuthenticated: Boolean(user), isDemo: Boolean(user?.isDemo), isAuthLoading,
+      signIn, signUp, signInWithDemo, signOut, deleteAccount,
     }),
     [user, isAuthLoading]
   );

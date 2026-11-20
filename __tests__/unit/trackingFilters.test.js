@@ -11,6 +11,7 @@ import {
 } from '../../src/utils/deadReckoning';
 import { matchAndApplyTransitRoute } from '../../src/utils/transitMatcher';
 import { FALLBACK_TRANSIT_LINES, buildRouteBetweenStations } from '../../src/services/transitService';
+import { deriveVaultKey, encryptPayload, decryptPayload } from '../../src/utils/cryptoVault';
 
 describe('Tests Unitaires YourWay — trackingFilters.js (Barème Master 2)', () => {
   // Test Unitaire 1 : Haversine & exclusion de zone
@@ -167,5 +168,26 @@ describe('Tests Unitaires YourWay — trackingFilters.js (Barème Master 2)', ()
     expect(built.orderedStations.length).toBe(5);
     expect(built.distanceKm).toBeGreaterThan(7);
     expect(built.distanceKm).toBeLessThan(15);
+  });
+
+  // Test Unitaire 6 : Chiffrement E2EE Zero-Knowledge côté client (cryptoVault.js)
+  test('6. deriveVaultKey, encryptPayload & decryptPayload : chiffre un trajet en yw1:... illisible en BDD et vérifie le HMAC', () => {
+    const keyA = deriveVaultKey('SecretPass2026!', 'alex@yourway.app', 64);
+    const keyB = deriveVaultKey('AutreMotDePasse!', 'alex@yourway.app', 64);
+    const sampleTrip = {
+      date: '2026-11-20',
+      totalDistanceKm: 12.4,
+      points: [{ latitude: 48.8566, longitude: 2.3522, timestamp: '2026-11-20T08:15:00.000Z' }],
+    };
+
+    const encrypted = encryptPayload(sampleTrip, keyA);
+    expect(encrypted.startsWith('yw1:')).toBe(true);
+    expect(encrypted.includes('48.8566')).toBe(false);
+
+    const decrypted = decryptPayload(encrypted, keyA);
+    expect(decrypted).toEqual(sampleTrip);
+
+    // Une mauvaise clé ou une altération en base doit lever une erreur d'intégrité HMAC
+    expect(() => decryptPayload(encrypted, keyB)).toThrow(/HMAC/);
   });
 });

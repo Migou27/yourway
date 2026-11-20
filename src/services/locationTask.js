@@ -5,16 +5,16 @@ import { calculateHaversineDistance, evaluateLocationPoint, getFirstAndLastActiv
 import { refineOrEstimatePoint, bridgeShortSignalGap, estimateNextDeadReckoningPoint } from '../utils/deadReckoning';
 import { matchAndApplyTransitRoute } from '../utils/transitMatcher';
 import { STORAGE_KEYS, DEFAULT_WEEKLY_SCHEDULE } from './localStorageService';
+import { triggerSmartEncryptedSync, resetInactivitySyncTimer, checkDailyFixedSyncCheckpoint } from './trackingSync';
 
 export const BACKGROUND_LOCATION_TASK = 'YOURWAY_BG_LOCATION';
 const BEST_ACCURACY = Location.Accuracy?.BestForNavigation || Location.Accuracy?.Highest || Location.Accuracy?.High || Location.Accuracy?.Balanced;
 
 let foregroundTripListener = null;
 let activeRecordFix = null;
+let lastSyncTriggerByReason = {};
 
-export function setForegroundTripListener(listener) {
-  foregroundTripListener = typeof listener === 'function' ? listener : null;
-}
+export function setForegroundTripListener(listener) { foregroundTripListener = typeof listener === 'function' ? listener : null; }
 
 export function reportNativeMapLocation(coord) {
   if (!coord || typeof coord.latitude !== 'number' || typeof coord.longitude !== 'number') return;
@@ -26,10 +26,8 @@ export async function processIncomingLocations(rawLocations = []) {
   if (!Array.isArray(rawLocations) || rawLocations.length === 0) return null;
   try {
     const [scheduleRaw, zonesRaw, routesRaw, tripsRaw, trackingRaw] = await Promise.all([
-      AsyncStorage.getItem(STORAGE_KEYS.WEEKLY_SCHEDULE),
-      AsyncStorage.getItem(STORAGE_KEYS.EXCLUSION_ZONES),
-      AsyncStorage.getItem(STORAGE_KEYS.FAVORITE_ROUTES),
-      AsyncStorage.getItem(STORAGE_KEYS.DAILY_TRIPS_MAP),
+      AsyncStorage.getItem(STORAGE_KEYS.WEEKLY_SCHEDULE), AsyncStorage.getItem(STORAGE_KEYS.EXCLUSION_ZONES),
+      AsyncStorage.getItem(STORAGE_KEYS.FAVORITE_ROUTES), AsyncStorage.getItem(STORAGE_KEYS.DAILY_TRIPS_MAP),
       AsyncStorage.getItem(STORAGE_KEYS.TRACKING_ENABLED),
     ]);
     if (trackingRaw === 'false') return null;
@@ -38,11 +36,7 @@ export async function processIncomingLocations(rawLocations = []) {
     const exclusionZones = zonesRaw ? JSON.parse(zonesRaw) : [];
     const favoriteRoutes = routesRaw ? JSON.parse(routesRaw) : [];
     const dailyTripsMap = tripsRaw ? JSON.parse(tripsRaw) : {};
-    const rules = {
-      startHour: schedule.startHour, endHour: schedule.endHour,
-      scheduleEnabled: schedule.enabled !== false, days: schedule.days || null, exclusionZones,
-    };
-
+    const rules = { startHour: schedule.startHour, endHour: schedule.endHour, scheduleEnabled: schedule.enabled !== false, days: schedule.days || null, exclusionZones };
     let hasChanges = false;
     let lastAcceptedPoint = null;
 
@@ -63,20 +57,21 @@ export async function processIncomingLocations(rawLocations = []) {
       if (!refined) continue;
 
       const prevPt = dayPoints.length > 0 ? dayPoints[dayPoints.length - 1] : null;
-      if (prevPt && !refined.isEstimated) {
-        const dtSec = Math.abs(new Date(refined.timestamp).getTime() - new Date(prevPt.timestamp).getTime()) / 1000;
-        if (dtSec < 2 && calculateHaversineDistance(prevPt, refined) < 3) continue;
-      }
-      if (!evaluateLocationPoint(refined, rules).allowed) continue;
+      if (prevPt && !refined.isEstimated && Math.abs(new Date(refined.timestamp).getTime() - new Date(prevPt.timestamp).getTime()) / 1000 < 2 && calculateHaversineDistance(prevPt, refined) < 3) continue;
 
-      if (!refined.isEstimated) {
-        const transit = matchAndApplyTransitRoute(dayPoints, refined, favoriteRoutes, rules);
-        if (!transit.matched) {
-          const bridged = bridgeShortSignalGap(dayPoints, refined, rules);
-          if (bridged.length > 0) dayPoints.push(...bridged);
+      const evalRes = evaluateLocationPoint(refined, rules);
+      if (!evalRes.allowed) {
+        if (dayPoints.length > 0 && lastSyncTriggerByReason[dateKey] !== evalRes.reason) {
+          lastSyncTriggerByReason[dateKey] = evalRes.reason;
+          triggerSmartEncryptedSync(evalRes.reason === 'excluded_zone' ? 'entered_exclusion_zone' : 'schedule_ended', dateKey).catch(() => {});
         }
+        continue;
       }
-
+      lastSyncTriggerByReason[dateKey] = 'active';
+      if (!refined.isEstimated && !matchAndApplyTransitRoute(dayPoints, refined, favoriteRoutes, rules).matched) {
+        const bridged = bridgeShortSignalGap(dayPoints, refined, rules);
+        if (bridged.length > 0) dayPoints.push(...bridged);
+      }
       dayPoints.push(refined);
       lastAcceptedPoint = refined;
       hasChanges = true;
@@ -84,7 +79,10 @@ export async function processIncomingLocations(rawLocations = []) {
 
     if (hasChanges) {
       await AsyncStorage.setItem(STORAGE_KEYS.DAILY_TRIPS_MAP, JSON.stringify(dailyTripsMap));
-      getFirstAndLastActivity(dailyTripsMap[new Date().toISOString().slice(0, 10)] || []);
+      const todayKey = new Date().toISOString().slice(0, 10);
+      getFirstAndLastActivity(dailyTripsMap[todayKey] || []);
+      resetInactivitySyncTimer(todayKey);
+      checkDailyFixedSyncCheckpoint().catch(() => {});
       if (foregroundTripListener) foregroundTripListener(dailyTripsMap, lastAcceptedPoint);
     }
     return dailyTripsMap;
@@ -102,12 +100,10 @@ try {
 
 export async function checkLocationPermissionsStatus() {
   try {
-    const fg = await Location.getForegroundPermissionsAsync();
-    const bg = await Location.getBackgroundPermissionsAsync();
-    return {
-      foreground: fg.status === 'granted', background: bg.status === 'granted',
-      level: bg.status === 'granted' ? 'always' : fg.status === 'granted' ? 'when_in_use' : 'denied',
-    };
+    const [fg, bg] = await Promise.all([Location.getForegroundPermissionsAsync(), Location.getBackgroundPermissionsAsync()]);
+    const fgOk = fg.status === 'granted';
+    const bgOk = bg.status === 'granted';
+    return { foreground: fgOk, background: bgOk, level: bgOk ? 'always' : fgOk ? 'when_in_use' : 'denied' };
   } catch (_err) {
     return { foreground: false, background: false, level: 'denied' };
   }
@@ -116,12 +112,9 @@ export async function checkLocationPermissionsStatus() {
 export async function startBackgroundLocationTracking() {
   try {
     const fgPerm = await Location.requestForegroundPermissionsAsync();
-    if (fgPerm.status !== 'granted') {
-      return { started: false, level: 'denied', error: 'Autorisation de localisation au premier plan refusée.' };
-    }
+    if (fgPerm.status !== 'granted') return { started: false, level: 'denied', error: 'Autorisation de localisation refusée.' };
     const bgPerm = await Location.requestBackgroundPermissionsAsync().catch(() => ({ status: 'denied' }));
-    const alreadyStarted = await Location.hasStartedLocationUpdatesAsync(BACKGROUND_LOCATION_TASK);
-    if (!alreadyStarted) {
+    if (!(await Location.hasStartedLocationUpdatesAsync(BACKGROUND_LOCATION_TASK))) {
       await Location.startLocationUpdatesAsync(BACKGROUND_LOCATION_TASK, {
         accuracy: BEST_ACCURACY, distanceInterval: 10, timeInterval: 8000,
         activityType: Location.ActivityType?.Fitness || Location.ActivityType?.OtherNavigation,
@@ -136,8 +129,9 @@ export async function startBackgroundLocationTracking() {
 
 export async function stopBackgroundLocationTracking() {
   try {
-    const isRegistered = await TaskManager.isTaskRegisteredAsync(BACKGROUND_LOCATION_TASK);
-    if (isRegistered) await Location.stopLocationUpdatesAsync(BACKGROUND_LOCATION_TASK);
+    if (await TaskManager.isTaskRegisteredAsync(BACKGROUND_LOCATION_TASK)) {
+      await Location.stopLocationUpdatesAsync(BACKGROUND_LOCATION_TASK);
+    }
   } catch (_err) {}
 }
 

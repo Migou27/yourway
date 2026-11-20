@@ -1,57 +1,46 @@
 -- ============================================================================
--- YOURWAY - SCHÉMA SQL SUPABASE, RLS MULTI-COMPTES & SUPPRESSION RGPD
--- Conformément au skill : .agents/skills/supabase-rls-auth/SKILL.md
+-- YOURWAY - SCHÉMA SQL SUPABASE (MIROIR ZERO-KNOWLEDGE CHIFFRÉ E2EE, RLS & RGPD)
+-- ============================================================================
+-- Les données sensibles (coordonnées GPS, zones d'exclusion, horaires, trajets)
+-- sont chiffrées côté client sur l'iPhone dans `encrypted_payload` (format yw1:...).
+-- La colonne `date` (YYYY-MM-DD) dans `daily_trips` reste en clair pour faciliter
+-- le tri, l'indexation d'upsert et le debug dev/BDD sans exposer la vie privée.
 -- ============================================================================
 
--- Extension UUID
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
--- 1. TABLE : profiles (Horaires par défaut & préférences utilisateur)
+-- 1. TABLE : profiles (Préférences, planning et trajets favoris chiffrés E2EE)
 CREATE TABLE IF NOT EXISTS public.profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  full_name TEXT,
-  start_hour TEXT NOT NULL DEFAULT '08:00',
-  end_hour TEXT NOT NULL DEFAULT '20:00',
-  schedule_enabled BOOLEAN NOT NULL DEFAULT true,
-  notifications_enabled BOOLEAN NOT NULL DEFAULT true,
+  encryption_salt TEXT NOT NULL DEFAULT encode(gen_random_bytes(16), 'hex'),
+  encrypted_payload TEXT,
+  schema_version INTEGER NOT NULL DEFAULT 1,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT profiles_user_id_unique UNIQUE (user_id)
 );
 
--- 2. TABLE : exclusion_zones (Zones géographiques circulaires de non-suivi)
+-- 2. TABLE : exclusion_zones (Zones géographiques de non-suivi chiffrées E2EE)
 CREATE TABLE IF NOT EXISTS public.exclusion_zones (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
-  lat DOUBLE PRECISION NOT NULL,
-  lng DOUBLE PRECISION NOT NULL,
-  radius INTEGER NOT NULL CHECK (radius > 0),
+  encrypted_payload TEXT NOT NULL,
   enabled BOOLEAN NOT NULL DEFAULT true,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 3. TABLE : daily_trips (Synthèse quotidienne : première/dernière activité & distance)
+-- 3. TABLE : daily_trips (Miroir quotidien : date en clair + payload GPS chiffré E2EE)
 CREATE TABLE IF NOT EXISTS public.daily_trips (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   date DATE NOT NULL DEFAULT CURRENT_DATE,
-  first_activity TIMESTAMPTZ,
-  last_activity TIMESTAMPTZ,
-  total_distance DOUBLE PRECISION NOT NULL DEFAULT 0,
+  encrypted_payload TEXT NOT NULL,
+  schema_version INTEGER NOT NULL DEFAULT 1,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT daily_trips_user_date_unique UNIQUE (user_id, date)
-);
-
--- 4. TABLE : location_points (Points GPS enregistrés hors zones d'exclusion et dans la plage horaire)
-CREATE TABLE IF NOT EXISTS public.location_points (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  trip_id UUID NOT NULL REFERENCES public.daily_trips(id) ON DELETE CASCADE,
-  lat DOUBLE PRECISION NOT NULL,
-  lng DOUBLE PRECISION NOT NULL,
-  timestamp TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- ============================================================================
@@ -61,9 +50,7 @@ CREATE TABLE IF NOT EXISTS public.location_points (
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.exclusion_zones ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.daily_trips ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.location_points ENABLE ROW LEVEL SECURITY;
 
--- Politiques d'isolation stricte par utilisateur (auth.uid() = user_id)
 DROP POLICY IF EXISTS "Users manage own data" ON public.profiles;
 CREATE POLICY "Users manage own data"
   ON public.profiles
@@ -85,13 +72,6 @@ CREATE POLICY "Users manage own data"
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
-DROP POLICY IF EXISTS "Users manage own data" ON public.location_points;
-CREATE POLICY "Users manage own data"
-  ON public.location_points
-  FOR ALL
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
-
 -- ============================================================================
 -- TRIGGER : Création automatique du profil lors de l'inscription
 -- ============================================================================
@@ -103,14 +83,8 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
-  INSERT INTO public.profiles (id, user_id, full_name, start_hour, end_hour)
-  VALUES (
-    NEW.id,
-    NEW.id,
-    COALESCE(NEW.raw_user_meta_data->>'full_name', split_part(NEW.email, '@', 1)),
-    '08:00',
-    '20:00'
-  )
+  INSERT INTO public.profiles (id, user_id)
+  VALUES (NEW.id, NEW.id)
   ON CONFLICT (id) DO NOTHING;
   RETURN NEW;
 END;
