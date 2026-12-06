@@ -8,6 +8,7 @@ export const STORAGE_KEYS = {
   DAILY_TRIPS_MAP: '@yourway_daily_trips_map_v2',
   MOCK_DATA_ENABLED: '@yourway_mock_data_enabled_v2',
   TRACKING_ENABLED: '@yourway_tracking_enabled_v2',
+  NOTIFICATIONS_ENABLED: '@yourway_notifications_enabled_v1',
 };
 
 export const DEFAULT_WEEKLY_SCHEDULE = {
@@ -28,22 +29,8 @@ export const DEFAULT_WEEKLY_SCHEDULE = {
 export const DEFAULT_EXCLUSION_ZONES = [];
 
 export const MOCK_EXCLUSION_ZONES = [
-  {
-    id: 'zone-home',
-    name: 'Domicile (Sphère privée)',
-    latitude: 48.8584,
-    longitude: 2.3488,
-    radius: 200,
-    enabled: true,
-  },
-  {
-    id: 'zone-campus',
-    name: 'Campus Ynov Paris',
-    latitude: 48.8924,
-    longitude: 2.2369,
-    radius: 150,
-    enabled: true,
-  },
+  { id: 'zone-home', name: 'Domicile (Sphère privée)', latitude: 48.8584, longitude: 2.3488, radius: 200, enabled: true },
+  { id: 'zone-campus', name: 'Campus Ynov Paris', latitude: 48.8924, longitude: 2.2369, radius: 150, enabled: true },
 ];
 
 export function buildInitialLocalTrips() {
@@ -82,7 +69,7 @@ export function buildInitialLocalTrips() {
 
 export async function loadLocalAppState() {
   try {
-    const [onboardingRaw, scheduleRaw, zonesRaw, routesRaw, tripsRaw, mockEnabledRaw, trackingRaw] = await Promise.all([
+    const [onboardingRaw, scheduleRaw, zonesRaw, routesRaw, tripsRaw, mockEnabledRaw, trackingRaw, notifRaw] = await Promise.all([
       AsyncStorage.getItem(STORAGE_KEYS.ONBOARDING_DONE),
       AsyncStorage.getItem(STORAGE_KEYS.WEEKLY_SCHEDULE),
       AsyncStorage.getItem(STORAGE_KEYS.EXCLUSION_ZONES),
@@ -90,12 +77,14 @@ export async function loadLocalAppState() {
       AsyncStorage.getItem(STORAGE_KEYS.DAILY_TRIPS_MAP),
       AsyncStorage.getItem(STORAGE_KEYS.MOCK_DATA_ENABLED),
       AsyncStorage.getItem(STORAGE_KEYS.TRACKING_ENABLED),
+      AsyncStorage.getItem(STORAGE_KEYS.NOTIFICATIONS_ENABLED),
     ]);
 
     return {
       hasCompletedOnboarding: onboardingRaw !== 'false',
       isMockDataEnabled: mockEnabledRaw === 'true',
       isTrackingEnabled: trackingRaw !== 'false',
+      notificationsEnabled: notifRaw !== 'false',
       schedule: scheduleRaw ? JSON.parse(scheduleRaw) : null,
       exclusionZones: zonesRaw ? JSON.parse(zonesRaw) : null,
       favoriteRoutes: routesRaw ? JSON.parse(routesRaw) : null,
@@ -103,47 +92,35 @@ export async function loadLocalAppState() {
     };
   } catch (_err) {
     return {
-      hasCompletedOnboarding: true,
-      isMockDataEnabled: false,
-      isTrackingEnabled: true,
-      schedule: null,
-      exclusionZones: null,
-      favoriteRoutes: null,
-      dailyTripsMap: null,
+      hasCompletedOnboarding: true, isMockDataEnabled: false, isTrackingEnabled: true, notificationsEnabled: true,
+      schedule: null, exclusionZones: null, favoriteRoutes: null, dailyTripsMap: null,
     };
   }
 }
 
 export async function saveTrackingEnabled(enabled = true) {
-  try {
-    await AsyncStorage.setItem(STORAGE_KEYS.TRACKING_ENABLED, enabled ? 'true' : 'false');
-  } catch (_err) {}
+  try { await AsyncStorage.setItem(STORAGE_KEYS.TRACKING_ENABLED, enabled ? 'true' : 'false'); } catch (_err) {}
 }
-
 export const saveLocalTrackingEnabled = saveTrackingEnabled;
 
+export async function saveLocalNotificationsEnabled(enabled = true) {
+  try { await AsyncStorage.setItem(STORAGE_KEYS.NOTIFICATIONS_ENABLED, enabled ? 'true' : 'false'); } catch (_err) {}
+}
+
 export async function saveOnboardingDone(done = true) {
-  try {
-    await AsyncStorage.setItem(STORAGE_KEYS.ONBOARDING_DONE, done ? 'true' : 'false');
-  } catch (_err) {}
+  try { await AsyncStorage.setItem(STORAGE_KEYS.ONBOARDING_DONE, done ? 'true' : 'false'); } catch (_err) {}
 }
 
 export async function saveLocalSchedule(schedule) {
-  try {
-    await AsyncStorage.setItem(STORAGE_KEYS.WEEKLY_SCHEDULE, JSON.stringify(schedule));
-  } catch (_err) {}
+  try { await AsyncStorage.setItem(STORAGE_KEYS.WEEKLY_SCHEDULE, JSON.stringify(schedule)); } catch (_err) {}
 }
 
 export async function saveLocalExclusionZones(zones) {
-  try {
-    await AsyncStorage.setItem(STORAGE_KEYS.EXCLUSION_ZONES, JSON.stringify(zones));
-  } catch (_err) {}
+  try { await AsyncStorage.setItem(STORAGE_KEYS.EXCLUSION_ZONES, JSON.stringify(zones)); } catch (_err) {}
 }
 
 export async function saveLocalFavoriteRoutes(routes) {
-  try {
-    await AsyncStorage.setItem(STORAGE_KEYS.FAVORITE_ROUTES, JSON.stringify(routes));
-  } catch (_err) {}
+  try { await AsyncStorage.setItem(STORAGE_KEYS.FAVORITE_ROUTES, JSON.stringify(routes)); } catch (_err) {}
 }
 
 export async function saveLocalDailyTripsMap(dailyTripsMap, isMock = false) {

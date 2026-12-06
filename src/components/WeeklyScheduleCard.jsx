@@ -129,7 +129,7 @@ export default function WeeklyScheduleCard({ schedule, onSaveGenericSchedule, on
                 <View style={styles.inputsRow}>
                   <View style={styles.fieldCol}>
                     <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Début ({activeDay.short})</Text>
-                    <Pressable onPress={() => openPicker('day-start', `Début (${activeDay.label})`, activeDay.startHour || '08:00')} style={[styles.timeBtn, { backgroundColor: colors.background, borderColor: colors.separator }]}>
+                    <Pressable onPress={() => openPicker('day-start', `Début (${activeDay.label})`, activeDay.startHour || '08:00')} accessible={true} accessibilityRole="button" accessibilityLabel={`Heure de début pour ${activeDay.label} : ${activeDay.startHour || '08:00'}`} style={[styles.timeBtn, { backgroundColor: colors.background, borderColor: colors.separator }]}>
                       <Ionicons name="time-outline" size={16} color={colors.primary} />
                       <Text style={[styles.timeBtnValue, { color: colors.text }]}>{activeDay.startHour || '08:00'}</Text>
                       <Ionicons name="chevron-down" size={14} color={colors.textSecondary} />
@@ -137,7 +137,7 @@ export default function WeeklyScheduleCard({ schedule, onSaveGenericSchedule, on
                   </View>
                   <View style={styles.fieldCol}>
                     <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Fin ({activeDay.short})</Text>
-                    <Pressable onPress={() => openPicker('day-end', `Fin (${activeDay.label})`, activeDay.endHour || '20:00')} style={[styles.timeBtn, { backgroundColor: colors.background, borderColor: colors.separator }]}>
+                    <Pressable onPress={() => openPicker('day-end', `Fin (${activeDay.label})`, activeDay.endHour || '20:00')} accessible={true} accessibilityRole="button" accessibilityLabel={`Heure de fin pour ${activeDay.label} : ${activeDay.endHour || '20:00'}`} style={[styles.timeBtn, { backgroundColor: colors.background, borderColor: colors.separator }]}>
                       <Ionicons name="time-outline" size={16} color={colors.primary} />
                       <Text style={[styles.timeBtnValue, { color: colors.text }]}>{activeDay.endHour || '20:00'}</Text>
                       <Ionicons name="chevron-down" size={14} color={colors.textSecondary} />

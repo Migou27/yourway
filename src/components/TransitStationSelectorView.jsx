@@ -39,6 +39,8 @@ export default function TransitStationSelectorView({
       <View style={styles.slotsRow}>
         <Pressable
           onPress={() => onSelectSlot('from')}
+          accessible={true} accessibilityRole="button" accessibilityState={{ selected: activeSlot === 'from' }}
+          accessibilityLabel={`Gare de départ : ${fromStation ? fromStation.name : 'non sélectionnée'}`}
           style={[
             styles.slotCard,
             { backgroundColor: colors.card, borderColor: activeSlot === 'from' ? colors.primary : colors.separator },
@@ -51,6 +53,8 @@ export default function TransitStationSelectorView({
         </Pressable>
         <Pressable
           onPress={() => onSelectSlot('to')}
+          accessible={true} accessibilityRole="button" accessibilityState={{ selected: activeSlot === 'to' }}
+          accessibilityLabel={`Gare d'arrivée : ${toStation ? toStation.name : 'non sélectionnée'}`}
           style={[
             styles.slotCard,
             { backgroundColor: colors.card, borderColor: activeSlot === 'to' ? colors.primary : colors.separator },
@@ -94,6 +98,8 @@ export default function TransitStationSelectorView({
               : `Rechercher un arrêt sur ${selectedLine?.name}...`
           }
           placeholderTextColor={colors.textMuted}
+          accessible={true}
+          accessibilityLabel="Rechercher une gare ou une station"
           style={[styles.searchInput, { color: colors.text }]}
         />
       </View>
@@ -109,6 +115,10 @@ export default function TransitStationSelectorView({
               <Pressable
                 key={st.id}
                 onPress={() => onPickStation(st)}
+                accessible={true}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isFrom || isTo }}
+                accessibilityLabel={`Choisir l'arrêt ${st.name}`}
                 style={[
                   styles.stationCard,
                   { backgroundColor: colors.card, borderColor: isFrom || isTo ? accent : colors.separator },
@@ -137,7 +147,7 @@ export default function TransitStationSelectorView({
               <Text style={[styles.computingText, { color: colors.textSecondary }]}>Calcul du tracé ferroviaire réel...</Text>
             </View>
           ) : (
-            <Pressable onPress={onSave} style={[styles.saveBtn, { backgroundColor: colors.primary }]}>
+            <Pressable onPress={onSave} accessible={true} accessibilityRole="button" accessibilityLabel={`Enregistrer le trajet de ${previewRoute.distanceKm} km`} style={[styles.saveBtn, { backgroundColor: colors.primary }]}>
               <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
               <Text style={styles.saveBtnText}>
                 Enregistrer ({previewRoute.orderedStations.length} arrêts · {previewRoute.distanceKm} km sur rails)
@@ -158,7 +168,7 @@ const styles = StyleSheet.create({
   lineInfo: { flex: 1 },
   lineName: { fontSize: 16, fontWeight: '700' },
   lineMeta: { fontSize: 12, marginTop: 2 },
-  swapBtn: { width: 38, height: 38, borderRadius: 19, justifyContent: 'center', alignItems: 'center' },
+  swapBtn: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
   slotsRow: { flexDirection: 'row', gap: 10, marginBottom: 10 },
   slotCard: { flex: 1, padding: 12, borderRadius: 14, borderWidth: 1.5 },
   slotTitle: { fontSize: 11, fontWeight: '600', marginBottom: 4 },

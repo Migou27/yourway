@@ -6,6 +6,7 @@ import { refineOrEstimatePoint, bridgeShortSignalGap, estimateNextDeadReckoningP
 import { matchAndApplyTransitRoute } from '../utils/transitMatcher';
 import { STORAGE_KEYS, DEFAULT_WEEKLY_SCHEDULE } from './localStorageService';
 import { triggerSmartEncryptedSync, resetInactivitySyncTimer, checkDailyFixedSyncCheckpoint } from './trackingSync';
+import { sendLocalTrackingNotification } from './notificationService';
 
 export const BACKGROUND_LOCATION_TASK = 'YOURWAY_BG_LOCATION';
 const BEST_ACCURACY = Location.Accuracy?.BestForNavigation || Location.Accuracy?.Highest || Location.Accuracy?.High || Location.Accuracy?.Balanced;
@@ -25,13 +26,14 @@ export function reportNativeMapLocation(coord) {
 export async function processIncomingLocations(rawLocations = []) {
   if (!Array.isArray(rawLocations) || rawLocations.length === 0) return null;
   try {
-    const [scheduleRaw, zonesRaw, routesRaw, tripsRaw, trackingRaw] = await Promise.all([
+    const [scheduleRaw, zonesRaw, routesRaw, tripsRaw, trackingRaw, notifRaw] = await Promise.all([
       AsyncStorage.getItem(STORAGE_KEYS.WEEKLY_SCHEDULE), AsyncStorage.getItem(STORAGE_KEYS.EXCLUSION_ZONES),
       AsyncStorage.getItem(STORAGE_KEYS.FAVORITE_ROUTES), AsyncStorage.getItem(STORAGE_KEYS.DAILY_TRIPS_MAP),
-      AsyncStorage.getItem(STORAGE_KEYS.TRACKING_ENABLED),
+      AsyncStorage.getItem(STORAGE_KEYS.TRACKING_ENABLED), AsyncStorage.getItem(STORAGE_KEYS.NOTIFICATIONS_ENABLED),
     ]);
     if (trackingRaw === 'false') return null;
 
+    const notificationsEnabled = notifRaw !== 'false';
     const schedule = scheduleRaw ? JSON.parse(scheduleRaw) : DEFAULT_WEEKLY_SCHEDULE;
     const exclusionZones = zonesRaw ? JSON.parse(zonesRaw) : [];
     const favoriteRoutes = routesRaw ? JSON.parse(routesRaw) : [];
@@ -61,16 +63,31 @@ export async function processIncomingLocations(rawLocations = []) {
 
       const evalRes = evaluateLocationPoint(refined, rules);
       if (!evalRes.allowed) {
-        if (dayPoints.length > 0 && lastSyncTriggerByReason[dateKey] !== evalRes.reason) {
+        if (lastSyncTriggerByReason[dateKey] !== evalRes.reason) {
           lastSyncTriggerByReason[dateKey] = evalRes.reason;
-          triggerSmartEncryptedSync(evalRes.reason === 'excluded_zone' ? 'entered_exclusion_zone' : 'schedule_ended', dateKey).catch(() => {});
+          if (dayPoints.length > 0) {
+            triggerSmartEncryptedSync(evalRes.reason === 'excluded_zone' ? 'entered_exclusion_zone' : 'schedule_ended', dateKey).catch(() => {});
+          }
+          if (notificationsEnabled) {
+            const isZone = evalRes.reason === 'excluded_zone';
+            sendLocalTrackingNotification(
+              isZone ? 'Zone de non-suivi détectée' : 'Hors plage horaire',
+              isZone ? 'Suivi mis en pause dans cette sphère privée.' : 'Suivi suspendu jusqu’à votre prochaine plage active.',
+              '/(tabs)/rules'
+            );
+          }
         }
         continue;
       }
       lastSyncTriggerByReason[dateKey] = 'active';
-      if (!refined.isEstimated && !matchAndApplyTransitRoute(dayPoints, refined, favoriteRoutes, rules).matched) {
-        const bridged = bridgeShortSignalGap(dayPoints, refined, rules);
-        if (bridged.length > 0) dayPoints.push(...bridged);
+      if (!refined.isEstimated) {
+        const transit = matchAndApplyTransitRoute(dayPoints, refined, favoriteRoutes, rules);
+        if (transit.matched && notificationsEnabled) {
+          sendLocalTrackingNotification('Trajet transport reconstitué', `${transit.route?.lineName || 'Ligne'} : ${transit.fromStation?.name} → ${transit.toStation?.name}`, '/(tabs)/activity');
+        } else if (!transit.matched) {
+          const bridged = bridgeShortSignalGap(dayPoints, refined, rules);
+          if (bridged.length > 0) dayPoints.push(...bridged);
+        }
       }
       dayPoints.push(refined);
       lastAcceptedPoint = refined;
@@ -129,9 +146,7 @@ export async function startBackgroundLocationTracking() {
 
 export async function stopBackgroundLocationTracking() {
   try {
-    if (await TaskManager.isTaskRegisteredAsync(BACKGROUND_LOCATION_TASK)) {
-      await Location.stopLocationUpdatesAsync(BACKGROUND_LOCATION_TASK);
-    }
+    if (await TaskManager.isTaskRegisteredAsync(BACKGROUND_LOCATION_TASK)) await Location.stopLocationUpdatesAsync(BACKGROUND_LOCATION_TASK);
   } catch (_err) {}
 }
 
@@ -146,10 +161,8 @@ export async function initForegroundLocationSession(onPositionUpdate) {
     const prev = fixHistory.length > 0 ? fixHistory[fixHistory.length - 1] : null;
     if (prev && calculateHaversineDistance(prev, coords) < 2 && Date.now() - prev.timeMs < 1500) return;
     fixHistory.push({
-      latitude: coords.latitude, longitude: coords.longitude,
-      speed: coords.speed, heading: coords.heading, accuracy: coords.accuracy,
-      timestamp: timestamp ? new Date(timestamp).toISOString() : new Date().toISOString(),
-      timeMs: Date.now(),
+      latitude: coords.latitude, longitude: coords.longitude, speed: coords.speed, heading: coords.heading,
+      accuracy: coords.accuracy, timestamp: timestamp ? new Date(timestamp).toISOString() : new Date().toISOString(), timeMs: Date.now(),
     });
     if (fixHistory.length > 6) fixHistory.shift();
     if (!coords.isEstimated) drSteps = 0;
@@ -164,14 +177,9 @@ export async function initForegroundLocationSession(onPositionUpdate) {
       const lastKnown = await Location.getLastKnownPositionAsync().catch(() => null);
       if (lastKnown?.coords) recordFix(lastKnown.coords, lastKnown.timestamp, true);
     }
-    Location.getCurrentPositionAsync({ accuracy: BEST_ACCURACY })
-      .then((pos) => { if (pos?.coords) recordFix(pos.coords, pos.timestamp, true); })
-      .catch(() => {});
+    Location.getCurrentPositionAsync({ accuracy: BEST_ACCURACY }).then((pos) => { if (pos?.coords) recordFix(pos.coords, pos.timestamp, true); }).catch(() => {});
     if (typeof Location.watchPositionAsync === 'function') {
-      subscription = await Location.watchPositionAsync(
-        { accuracy: BEST_ACCURACY, distanceInterval: 8, timeInterval: 6000 },
-        (pos) => { if (pos?.coords) recordFix(pos.coords, pos.timestamp, true); }
-      ).catch(() => null);
+      subscription = await Location.watchPositionAsync({ accuracy: BEST_ACCURACY, distanceInterval: 8, timeInterval: 6000 }, (pos) => { if (pos?.coords) recordFix(pos.coords, pos.timestamp, true); }).catch(() => null);
     }
     if (process.env.JEST_WORKER_ID === undefined) {
       drTimer = setInterval(() => {

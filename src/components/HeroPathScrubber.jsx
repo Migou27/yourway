@@ -92,6 +92,7 @@ export default function HeroPathScrubber({
                   {onCycleSpeed && (
                     <Pressable
                       onPress={() => { triggerSelectionHaptic(); onCycleSpeed(); }}
+                      hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
                       accessible={true}
                       accessibilityRole="button"
                       accessibilityLabel={`Vitesse de lecture ${playbackSpeed}x`}
@@ -154,15 +155,15 @@ const styles = StyleSheet.create({
   grabber: { width: 36, height: 4, borderRadius: 2 },
   emptyBox: { alignItems: 'center', paddingVertical: 8, gap: 8 },
   emptyTitle: { fontSize: 14, fontWeight: '600' },
-  mockBtn: { minHeight: 40, paddingHorizontal: 14, borderRadius: 10, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
+  mockBtn: { minHeight: 44, paddingHorizontal: 14, borderRadius: 12, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
   mockBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
   telemetryHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   playbackRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, paddingRight: 8 },
-  playBtn: { width: 42, height: 42, borderRadius: 21, justifyContent: 'center', alignItems: 'center' },
+  playBtn: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
   telemetryLeft: { flex: 1 },
   timeSpeedRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   telemetryTime: { fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
-  speedBadge: { minHeight: 24, paddingHorizontal: 8, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+  speedBadge: { minHeight: 30, minWidth: 44, paddingHorizontal: 10, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
   speedBadgeText: { fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
   telemetryPlace: { fontSize: 12, fontWeight: '500', marginTop: 1 },
   telemetryRight: { alignItems: 'flex-end' },

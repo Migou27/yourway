@@ -1,35 +1,33 @@
-appId: com.yourway.app
+appId: com.miguelfenerol.yourway
 ---
 # Scénario E2E Maestro — YourWay (Barème Master 2)
-# Connexion avec le compte de démo -> Navigation sur les 4 onglets -> Activation du Mode Sombre
+# Lancement Local-First -> 4 onglets -> Thème Sombre/Système -> Compte Démo Cloud
 
 - launchApp
 
-# 1. Connexion avec le compte de démo pré-rempli
+# 1. Vérification de l'onglet 1 : Accueil (100 % Local-First sans login obligatoire)
 - assertVisible: "YourWay"
-- tapOn: "Connexion avec le compte de démo"
-
-# 2. Vérification de l'onglet 1 : Accueil
-- assertVisible: "Résumé de la journée"
+- assertVisible: "Distance marchée"
 - assertVisible: "Première activité"
-- assertVisible: "Dernière activité"
 
-# 3. Navigation vers l'onglet 2 : Mon activité (Jour / Semaine / Mois)
+# 2. Navigation vers l'onglet 2 : Mon activité (Jour / Semaine)
 - tapOn: "Mon activité"
 - assertVisible: "Mon activité"
 - tapOn: "Semaine"
-- tapOn: "Mois"
 - tapOn: "Jour"
-- assertVisible: "Distance totale parcourue"
 
-# 4. Navigation vers l'onglet 3 : Zones & Horaires
+# 3. Navigation vers l'onglet 3 : Zones & Horaires
 - tapOn: "Zones & Horaires"
 - assertVisible: "Plage horaire de suivi"
-- assertVisible: "Ajouter une zone de non-suivi"
+- assertVisible: "Trajets favoris (Transports)"
 
-# 5. Navigation vers l'onglet 4 : Paramètres & Activation du Mode Sombre
+# 4. Navigation vers l'onglet 4 : Paramètres, Thème 3 états & Compte Cloud
 - tapOn: "Paramètres"
-- assertVisible: "Mode Sombre"
+- assertVisible: "Thème de l’interface"
 - tapOn:
-    id: "dark-mode-switch"
-- assertVisible: "Supprimer définitivement mon compte"
+    id: "theme-option-dark"
+- tapOn:
+    id: "theme-option-system"
+- tapOn:
+    id: "settings-demo-button"
+- assertVisible: "Supprimer définitivement mon compte (RGPD)"

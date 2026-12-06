@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   previewText: { fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
   subLabel: { fontSize: 12, fontWeight: '600', marginBottom: 8 },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
-  quickChip: { minHeight: 38, paddingHorizontal: 12, borderRadius: 10, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', alignItems: 'center' },
+  quickChip: { minHeight: 44, paddingHorizontal: 12, borderRadius: 10, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', alignItems: 'center' },
   quickChipText: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
   columnsWrap: { flexDirection: 'row', gap: 12, marginBottom: 16 },
   column: { flex: 1 },

@@ -68,7 +68,7 @@ export default function ExclusionZoneManager({ zones = [], currentLocation, onAd
           {QUICK_ZONES.map((presetName) => {
             const active = zoneName === presetName;
             return (
-              <Pressable key={presetName} onPress={() => { triggerSelectionHaptic(); setZoneName(presetName); }} style={[styles.quickChip, { backgroundColor: active ? colors.primary : colors.background, borderColor: active ? colors.primary : colors.separator }]}>
+              <Pressable key={presetName} onPress={() => { triggerSelectionHaptic(); setZoneName(presetName); }} accessible={true} accessibilityRole="button" accessibilityState={{ selected: active }} accessibilityLabel={`Choisir le nom de zone ${presetName}`} style={[styles.quickChip, { backgroundColor: active ? colors.primary : colors.background, borderColor: active ? colors.primary : colors.separator }]}>
                 <Text style={[styles.quickChipText, { color: active ? '#FFFFFF' : colors.text }]}>{presetName}</Text>
               </Pressable>
             );
@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
   triggerSub: { fontSize: 12, marginTop: 2 },
   fieldLabel: { fontSize: 12, fontWeight: '600', marginBottom: 6 },
   quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
-  quickChip: { minHeight: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', alignItems: 'center' },
+  quickChip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', alignItems: 'center' },
   quickChipText: { fontSize: 13, fontWeight: '600' },
   input: { minHeight: 44, borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, borderCurve: 'continuous', paddingHorizontal: 12, fontSize: 15, marginBottom: 12 },
   presetRow: { flexDirection: 'row', gap: 8, marginBottom: 12, alignItems: 'center' },

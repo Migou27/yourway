@@ -115,7 +115,7 @@ export default function ZonePickerModal({ visible, currentLocation, initialName 
           {suggestions.length > 0 && (
             <View style={[styles.suggestionsCard, { backgroundColor: colors.card, borderColor: colors.separator }]}>
               {suggestions.map((item) => (
-                <Pressable key={item.id} onPress={() => handleSelectSuggestion(item)} style={[styles.suggestionRow, { borderBottomColor: colors.separator }]}>
+                <Pressable key={item.id} onPress={() => handleSelectSuggestion(item)} accessible={true} accessibilityRole="button" accessibilityLabel={`Sélectionner l'adresse ${item.label}`} style={[styles.suggestionRow, { borderBottomColor: colors.separator }]}>
                   <Ionicons name="location-outline" size={17} color={colors.primary} />
                   <Text style={[styles.suggestionText, { color: colors.text }]} numberOfLines={1}>{item.label}</Text>
                 </Pressable>
@@ -138,20 +138,20 @@ export default function ZonePickerModal({ visible, currentLocation, initialName 
         <View style={[styles.bottomSheet, { backgroundColor: colors.card, borderTopColor: colors.separator }]}>
           <View style={styles.chipsRow}>
             {QUICK_LABELS.map((lbl) => (
-              <Pressable key={lbl} onPress={() => { triggerSelectionHaptic(); setName(lbl); }} style={[styles.chip, { backgroundColor: name === lbl ? colors.primary : colors.background, borderColor: colors.separator }]}>
+              <Pressable key={lbl} onPress={() => { triggerSelectionHaptic(); setName(lbl); }} accessible={true} accessibilityRole="button" accessibilityState={{ selected: name === lbl }} accessibilityLabel={`Choisir le libellé ${lbl}`} style={[styles.chip, { backgroundColor: name === lbl ? colors.primary : colors.background, borderColor: colors.separator }]}>
                 <Text style={[styles.chipText, { color: name === lbl ? '#FFFFFF' : colors.text }]}>{lbl}</Text>
               </Pressable>
             ))}
           </View>
-          <TextInput style={[styles.nameInput, { backgroundColor: colors.background, color: colors.text, borderColor: colors.separator }]} value={name} onChangeText={setName} placeholder="Nom de la zone (ex: Domicile, Bureau...)" placeholderTextColor={colors.textMuted} />
+          <TextInput style={[styles.nameInput, { backgroundColor: colors.background, color: colors.text, borderColor: colors.separator }]} value={name} onChangeText={setName} placeholder="Nom de la zone (ex: Domicile, Bureau...)" placeholderTextColor={colors.textMuted} accessible={true} accessibilityLabel="Nom de la zone d'exclusion" />
           <View style={styles.radiusRow}>
             {RADIUS_OPTIONS.map((r) => (
-              <Pressable key={r} onPress={() => { triggerSelectionHaptic(); setRadius(r); }} style={[styles.radiusBtn, { backgroundColor: radius === r ? colors.primary : colors.background, borderColor: colors.separator }]}>
+              <Pressable key={r} onPress={() => { triggerSelectionHaptic(); setRadius(r); }} accessible={true} accessibilityRole="button" accessibilityState={{ selected: radius === r }} accessibilityLabel={`Rayon de ${r} mètres`} style={[styles.radiusBtn, { backgroundColor: radius === r ? colors.primary : colors.background, borderColor: colors.separator }]}>
                 <Text style={[styles.radiusText, { color: radius === r ? '#FFFFFF' : colors.text }]}>{r} m</Text>
               </Pressable>
             ))}
           </View>
-          <Pressable onPress={handleConfirm} style={[styles.confirmBtn, { backgroundColor: colors.primary }]}>
+          <Pressable onPress={handleConfirm} accessible={true} accessibilityRole="button" accessibilityLabel={`Enregistrer la zone avec un rayon de ${radius} mètres`} style={[styles.confirmBtn, { backgroundColor: colors.primary }]}>
             <Text style={styles.confirmBtnText}>Enregistrer la zone ({radius} m autour)</Text>
           </Pressable>
         </View>
@@ -179,11 +179,11 @@ const styles = StyleSheet.create({
   mapHintText: { fontSize: 12, fontWeight: '600' },
   bottomSheet: { padding: 14, borderTopWidth: StyleSheet.hairlineWidth, gap: 10 },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', alignItems: 'center' },
+  chip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', alignItems: 'center' },
   chipText: { fontSize: 13, fontWeight: '600' },
   nameInput: { minHeight: 44, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, fontSize: 15 },
   radiusRow: { flexDirection: 'row', gap: 8 },
-  radiusBtn: { flex: 1, minHeight: 40, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', alignItems: 'center' },
+  radiusBtn: { flex: 1, minHeight: 44, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', alignItems: 'center' },
   radiusText: { fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
   confirmBtn: { minHeight: 48, borderRadius: 12, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
   confirmBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },

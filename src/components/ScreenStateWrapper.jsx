@@ -1,25 +1,20 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Animated, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Animated, Pressable, AccessibilityInfo, StyleSheet } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { triggerLightHaptic } from '../utils/haptics';
 
 export default function ScreenStateWrapper({
-  isLoading = false,
-  isError = false,
-  isEmpty = false,
-  isOffline: isOfflineProp,
+  isLoading = false, isError = false, isEmpty = false, isOffline: isOfflineProp,
   errorMessage = 'Impossible de charger les données pour le moment.',
   emptyMessage = 'Aucun parcours enregistré sur cette période.',
-  emptyActionLabel = 'Actualiser',
-  onRetry,
-  onEmptyAction,
-  children,
+  emptyActionLabel = 'Actualiser', onRetry, onEmptyAction, children,
 }) {
   const { colors } = useTheme();
   const [networkOffline, setNetworkOffline] = useState(false);
-  const pulseAnim = useRef(new Animated.Value(0.45)).current;
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const pulseAnim = useRef(new Animated.Value(0.65)).current;
 
   useEffect(() => {
     let isMounted = true;
@@ -27,14 +22,13 @@ export default function ScreenStateWrapper({
     try {
       if (NetInfo && typeof NetInfo.addEventListener === 'function') {
         unsubscribe = NetInfo.addEventListener((state) => {
-          if (isMounted && state) {
-            setNetworkOffline(Boolean(state.isConnected === false || state.isInternetReachable === false));
-          }
+          if (isMounted && state) setNetworkOffline(Boolean(state.isConnected === false || state.isInternetReachable === false));
         });
       }
-    } catch (_err) {
-      // Environnement de test
-    }
+      if (AccessibilityInfo && typeof AccessibilityInfo.isReduceMotionEnabled === 'function') {
+        AccessibilityInfo.isReduceMotionEnabled().then((enabled) => { if (isMounted) setReduceMotion(Boolean(enabled)); }).catch(() => {});
+      }
+    } catch (_err) {}
     return () => {
       isMounted = false;
       if (typeof unsubscribe === 'function') unsubscribe();
@@ -42,7 +36,10 @@ export default function ScreenStateWrapper({
   }, []);
 
   useEffect(() => {
-    if (!isLoading) return undefined;
+    if (!isLoading || reduceMotion) {
+      pulseAnim.setValue(0.7);
+      return undefined;
+    }
     const animation = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, { toValue: 0.9, duration: 750, useNativeDriver: true }),
@@ -51,7 +48,7 @@ export default function ScreenStateWrapper({
     );
     animation.start();
     return () => animation.stop();
-  }, [isLoading, pulseAnim]);
+  }, [isLoading, reduceMotion, pulseAnim]);
 
   const isOffline = isOfflineProp !== undefined ? Boolean(isOfflineProp) : networkOffline;
 
@@ -59,9 +56,7 @@ export default function ScreenStateWrapper({
     return (
       <View
         style={[styles.skeletonScreen, { backgroundColor: colors.background }]}
-        accessible={true}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Chargement des données en cours"
+        accessible={true} accessibilityRole="progressbar" accessibilityLabel="Chargement des données en cours"
         testID="screen-state-loading"
       >
         <Animated.View style={[styles.skeletonHeader, { backgroundColor: colors.surfaceSecondary, opacity: pulseAnim }]} />
@@ -86,11 +81,8 @@ export default function ScreenStateWrapper({
         {onRetry && (
           <Pressable
             onPress={() => { triggerLightHaptic(); onRetry(); }}
-            accessible={true}
-            accessibilityRole="button"
-            accessibilityLabel="Réessayer"
-            testID="screen-state-retry-button"
-            style={({ pressed }) => [styles.actionButton, { backgroundColor: colors.primary, opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+            accessible={true} accessibilityRole="button" accessibilityLabel="Réessayer" testID="screen-state-retry-button"
+            style={({ pressed }) => [styles.actionButton, { backgroundColor: colors.primary, opacity: pressed ? 0.75 : 1 }]}
           >
             <Ionicons name="refresh" size={18} color="#FFFFFF" />
             <Text style={styles.actionButtonText}>Réessayer</Text>
@@ -112,11 +104,8 @@ export default function ScreenStateWrapper({
           {onRetry && (
             <Pressable
               onPress={() => { triggerLightHaptic(); onRetry(); }}
-              accessible={true}
-              accessibilityRole="button"
-              accessibilityLabel="Réessayer la connexion"
-              testID="screen-state-offline-retry-button"
-              style={({ pressed }) => [styles.actionButton, { backgroundColor: colors.primary, opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+              accessible={true} accessibilityRole="button" accessibilityLabel="Réessayer la connexion" testID="screen-state-offline-retry-button"
+              style={({ pressed }) => [styles.actionButton, { backgroundColor: colors.primary, opacity: pressed ? 0.75 : 1 }]}
             >
               <Text style={styles.actionButtonText}>Réessayer</Text>
             </Pressable>
@@ -136,11 +125,8 @@ export default function ScreenStateWrapper({
         {handleEmptyPress && (
           <Pressable
             onPress={() => { triggerLightHaptic(); handleEmptyPress(); }}
-            accessible={true}
-            accessibilityRole="button"
-            accessibilityLabel={emptyActionLabel}
-            testID="screen-state-empty-action-button"
-            style={({ pressed }) => [styles.actionButton, { backgroundColor: colors.primary, opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+            accessible={true} accessibilityRole="button" accessibilityLabel={emptyActionLabel} testID="screen-state-empty-action-button"
+            style={({ pressed }) => [styles.actionButton, { backgroundColor: colors.primary, opacity: pressed ? 0.75 : 1 }]}
           >
             <Text style={styles.actionButtonText}>{emptyActionLabel}</Text>
           </Pressable>
@@ -149,18 +135,20 @@ export default function ScreenStateWrapper({
     );
   }
 
+  const bannerBg = colors.warningBannerBg || colors.warning;
+  const bannerFg = colors.warningBannerText || '#FFFFFF';
+
   return (
     <View style={[styles.contentContainer, { backgroundColor: colors.background }]} testID="screen-state-content">
       {isOffline && (
         <View
-          style={[styles.offlineBanner, { backgroundColor: colors.warning }]}
-          accessible={true}
-          accessibilityRole="alert"
+          style={[styles.offlineBanner, { backgroundColor: bannerBg }]}
+          accessible={true} accessibilityRole="alert"
           accessibilityLabel="Mode hors-ligne actif, lecture des données locales"
           testID="screen-state-offline-banner"
         >
-          <Ionicons name="cloud-offline" size={16} color="#FFFFFF" />
-          <Text style={styles.offlineBannerText}>Mode local hors-ligne · Données sur cet iPhone</Text>
+          <Ionicons name="cloud-offline" size={16} color={bannerFg} />
+          <Text style={[styles.offlineBannerText, { color: bannerFg }]}>Mode local hors-ligne · Données sur cet iPhone</Text>
         </View>
       )}
       <View style={styles.childrenWrapper}>{children}</View>
@@ -184,5 +172,5 @@ const styles = StyleSheet.create({
   actionButton: { minHeight: 44, minWidth: 140, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 12, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   actionButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
   offlineBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 16, gap: 8 },
-  offlineBannerText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  offlineBannerText: { fontSize: 13, fontWeight: '700' },
 });

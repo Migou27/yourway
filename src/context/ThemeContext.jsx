@@ -6,7 +6,7 @@ import { lightColors, darkColors } from '../theme/colors';
 const THEME_STORAGE_KEY = '@yourway_theme_mode';
 
 const ThemeContext = createContext({
-  themeMode: 'light',
+  themeMode: 'system',
   isDark: false,
   colors: lightColors,
   toggleTheme: () => {},
@@ -15,33 +15,25 @@ const ThemeContext = createContext({
 
 export function ThemeProvider({ children, initialThemeMode = null }) {
   const systemColorScheme = useColorScheme();
-  const [themeMode, setThemeModeState] = useState(initialThemeMode || 'light');
+  const [themeMode, setThemeModeState] = useState(initialThemeMode || 'system');
 
   useEffect(() => {
     let isMounted = true;
     async function loadStoredTheme() {
-      if (initialThemeMode) {
-        return;
-      }
+      if (initialThemeMode) return;
       try {
         const saved = await AsyncStorage.getItem(THEME_STORAGE_KEY);
         if (isMounted && (saved === 'light' || saved === 'dark' || saved === 'system')) {
           setThemeModeState(saved);
         }
-      } catch (_err) {
-        // Ignore storage error and keep default theme
-      }
+      } catch (_err) {}
     }
     loadStoredTheme();
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, [initialThemeMode]);
 
   const isDark = useMemo(() => {
-    if (themeMode === 'system') {
-      return systemColorScheme === 'dark';
-    }
+    if (themeMode === 'system') return systemColorScheme === 'dark';
     return themeMode === 'dark';
   }, [themeMode, systemColorScheme]);
 
@@ -49,26 +41,13 @@ export function ThemeProvider({ children, initialThemeMode = null }) {
 
   const setThemeMode = async (mode) => {
     setThemeModeState(mode);
-    try {
-      await AsyncStorage.setItem(THEME_STORAGE_KEY, mode);
-    } catch (_err) {
-      // Ignore storage error
-    }
+    try { await AsyncStorage.setItem(THEME_STORAGE_KEY, mode); } catch (_err) {}
   };
 
-  const toggleTheme = () => {
-    const nextMode = isDark ? 'light' : 'dark';
-    setThemeMode(nextMode);
-  };
+  const toggleTheme = () => setThemeMode(isDark ? 'light' : 'dark');
 
   const value = useMemo(
-    () => ({
-      themeMode,
-      isDark,
-      colors,
-      toggleTheme,
-      setThemeMode,
-    }),
+    () => ({ themeMode, isDark, colors, toggleTheme, setThemeMode }),
     [themeMode, isDark, colors]
   );
 
