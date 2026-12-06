@@ -1,10 +1,12 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import ScreenStateWrapper from '../../src/components/ScreenStateWrapper';
 import TopographicBackdrop from '../../src/components/TopographicBackdrop';
+import GlassCard from '../../src/components/GlassCard';
 import AppBrandMark from '../../src/components/AppBrandMark';
 import HomeMiniMapCard from '../../src/components/HomeMiniMapCard';
 import HomeConfigSummary from '../../src/components/HomeConfigSummary';
@@ -15,7 +17,7 @@ import { spacing, radius, typography, FLOATING_TAB_BAR_OFFSET } from '../../src/
 import { triggerLightHaptic } from '../../src/utils/haptics';
 
 export default function HomeScreen({ isLoading: propLoading, isError: propError, isEmpty: propEmpty, isOffline: propOffline }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { t } = useI18n();
   const router = useRouter();
   const { data, status, error, isOffline: hookOffline, refetch, toggleBackgroundTracking } = useDailyActivity('day');
@@ -27,6 +29,7 @@ export default function HomeScreen({ isLoading: propLoading, isError: propError,
 
   const { summary, todaySchedule, exclusionZones, activeZonesCount, isTrackingEnabled, trackingStatus, currentLocation } = data;
   const onPrimary = colors.onPrimary || '#FFFFFF';
+  const ctaGradient = colors.ctaGradient || ['#48A3FF', '#1F73F5'];
 
   const statusMeta = {
     active: { label: t('status.active'), color: colors.walk || colors.success },
@@ -51,7 +54,9 @@ export default function HomeScreen({ isLoading: propLoading, isError: propError,
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           <View style={styles.headerRow}>
             <View style={styles.brandRow}>
-              <AppBrandMark size={34} />
+              <View style={[styles.brandFrame, { borderColor: colors.glassBorder || colors.separator }]}>
+                <AppBrandMark size={38} />
+              </View>
               <Text style={[styles.largeTitle, { color: colors.text }]} accessibilityRole="header">YourWay</Text>
             </View>
 
@@ -61,18 +66,22 @@ export default function HomeScreen({ isLoading: propLoading, isError: propError,
               accessibilityLabel="Activer ou mettre en pause le suivi GPS en arrière-plan"
               testID="home-tracking-toggle"
               style={({ pressed }) => [
-                styles.trackingToggleBtn,
-                {
-                  backgroundColor: isTrackingEnabled ? colors.primary : colors.surfaceSecondary,
-                  opacity: pressed ? 0.8 : 1,
-                  transform: [{ scale: pressed ? 0.98 : 1 }],
-                },
+                styles.toggleShadow,
+                isTrackingEnabled && { shadowColor: colors.primary, shadowOpacity: isDark ? 0.55 : 0.28 },
+                { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
               ]}
             >
-              <Ionicons name={isTrackingEnabled ? 'locate' : 'pause'} size={15} color={isTrackingEnabled ? onPrimary : colors.text} />
-              <Text style={[styles.trackingToggleText, { color: isTrackingEnabled ? onPrimary : colors.text }]}>
-                {isTrackingEnabled ? 'Suivi actif' : 'En pause'}
-              </Text>
+              {isTrackingEnabled ? (
+                <LinearGradient colors={ctaGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.trackingToggleBtn}>
+                  <Ionicons name="navigate" size={15} color={onPrimary} />
+                  <Text style={[styles.trackingToggleText, { color: onPrimary }]}>Suivi actif</Text>
+                </LinearGradient>
+              ) : (
+                <View style={[styles.trackingToggleBtn, { backgroundColor: colors.surfaceSecondary, borderWidth: 1, borderColor: colors.glassBorder || colors.separator }]}>
+                  <Ionicons name="pause" size={15} color={colors.text} />
+                  <Text style={[styles.trackingToggleText, { color: colors.text }]}>En pause</Text>
+                </View>
+              )}
             </Pressable>
           </View>
 
@@ -86,11 +95,11 @@ export default function HomeScreen({ isLoading: propLoading, isError: propError,
             onOpenReplay={() => router.push('/(tabs)/activity')}
           />
 
-          <View style={[styles.metricsCard, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
+          <GlassCard borderRadius={radius.xl}>
             <View style={[styles.walkingHeroRow, { borderBottomColor: colors.separator }]}>
               <View style={styles.walkingHeroLeft}>
-                <View style={[styles.walkIconBox, { backgroundColor: colors.walkLight || colors.primaryLight }]}>
-                  <Ionicons name="walk-outline" size={22} color={colors.walk || colors.primary} />
+                <View style={[styles.walkIconBox, { backgroundColor: colors.walkLight || colors.primaryLight, borderColor: isDark ? 'rgba(46, 213, 152, 0.35)' : 'rgba(14, 124, 91, 0.2)' }]}>
+                  <Ionicons name="walk" size={24} color={colors.walk || colors.primary} />
                 </View>
                 <View style={styles.flexOne}>
                   <Text style={[styles.walkingHeroTitle, { color: colors.text }]}>Distance marchée</Text>
@@ -109,14 +118,14 @@ export default function HomeScreen({ isLoading: propLoading, isError: propError,
               </View>
               <View style={[styles.metricCol, styles.metricDivider, { borderColor: colors.separator }]}>
                 <Text style={[styles.metricValue, { color: colors.text }]}>{summary.firstActivityTime || '--:--'}</Text>
-                <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Première activité</Text>
+                <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Première</Text>
               </View>
               <View style={styles.metricCol}>
                 <Text style={[styles.metricValue, { color: colors.text }]}>{summary.lastActivityTime || '--:--'}</Text>
-                <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Dernière activité</Text>
+                <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Dernière</Text>
               </View>
             </View>
-          </View>
+          </GlassCard>
 
           <HomeConfigSummary
             todaySchedule={todaySchedule}
@@ -134,20 +143,21 @@ const styles = StyleSheet.create({
   flexOne: { flex: 1 },
   scrollContent: { paddingHorizontal: spacing.lg, paddingBottom: FLOATING_TAB_BAR_OFFSET, gap: spacing.md },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.xs },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  largeTitle: { ...typography.largeTitle },
-  trackingToggleBtn: { minHeight: 44, paddingHorizontal: 14, borderRadius: radius.pill, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 6 },
-  trackingToggleText: { fontSize: 14, fontWeight: '600' },
-  metricsCard: { borderRadius: radius.xl, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden' },
-  walkingHeroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, gap: spacing.sm },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  brandFrame: { borderRadius: 11, borderWidth: 1, overflow: 'hidden' },
+  largeTitle: { ...typography.largeTitle, fontSize: 30 },
+  toggleShadow: { borderRadius: radius.pill, shadowOffset: { width: 0, height: 6 }, shadowRadius: 14 },
+  trackingToggleBtn: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 7 },
+  trackingToggleText: { fontSize: 14, fontWeight: '700' },
+  walkingHeroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, gap: spacing.sm },
   walkingHeroLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1 },
-  walkIconBox: { width: 42, height: 42, borderRadius: radius.md, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
-  walkingHeroTitle: { ...typography.headline },
+  walkIconBox: { width: 46, height: 46, borderRadius: 14, borderCurve: 'continuous', borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
+  walkingHeroTitle: { ...typography.headline, fontSize: 16 },
   walkingHeroSub: { fontSize: 12, ...typography.tabular, marginTop: 2 },
-  walkingHeroValue: { ...typography.heroMetric },
-  secondaryMetricsRow: { flexDirection: 'row', paddingVertical: 14 },
+  walkingHeroValue: { ...typography.heroMetric, fontSize: 31 },
+  secondaryMetricsRow: { flexDirection: 'row', paddingVertical: 15 },
   metricCol: { flex: 1, alignItems: 'center', paddingHorizontal: 6 },
   metricDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth },
-  metricValue: { ...typography.metricValue },
+  metricValue: { ...typography.metricValue, fontSize: 19 },
   metricLabel: { fontSize: 11, marginTop: 3, textAlign: 'center' },
 });

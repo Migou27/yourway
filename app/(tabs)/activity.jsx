@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import ScreenStateWrapper from '../../src/components/ScreenStateWrapper';
@@ -36,15 +37,12 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [isFreeCamera, setIsFreeCamera] = useState(false);
-
   const { data, status, error, isOffline: hookOffline, refetch } = useDailyActivity(selectedPeriod, selectedDateKey);
   const { summary, availableDates, currentLocation } = data;
-
   const isLoading = propLoading !== undefined ? propLoading : status === 'loading';
   const isError = propError !== undefined ? propError : status === 'error';
   const isEmpty = Boolean(propEmpty);
   const isOffline = propOffline !== undefined ? propOffline : hookOffline;
-
   const preparedTrajectory = useMemo(() => prepareTrajectory(summary.points), [summary.points]);
   const frame = useMemo(() => computeReplayFrame(preparedTrajectory, progress), [preparedTrajectory, progress]);
 
@@ -60,13 +58,11 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
     return () => clearInterval(timer);
   }, [isPlaying, playbackSpeed]);
 
-  const promptCloudAccount = (featureTitle) => {
-    Alert.alert(
-      `${featureTitle} · Compte requis`,
-      'Créez un compte gratuit pour consulter votre historique mensuel, exporter vos trajets et sauvegarder vos données en toute confidentialité.',
-      [{ text: 'Plus tard', style: 'cancel' }, { text: 'Créer un compte', onPress: () => router.push('/(auth)/register') }]
-    );
-  };
+  const promptCloudAccount = (featureTitle) => Alert.alert(
+    `${featureTitle} · Compte requis`,
+    'Créez un compte gratuit pour consulter votre historique mensuel, exporter vos trajets et sauvegarder vos données en toute confidentialité.',
+    [{ text: 'Plus tard', style: 'cancel' }, { text: 'Créer un compte', onPress: () => router.push('/(auth)/register') }]
+  );
 
   const handleSelectPeriod = (option) => {
     triggerSelectionHaptic();
@@ -88,6 +84,9 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
     ]);
   };
 
+  const ctaGradient = colors.ctaGradient || ['#48A3FF', '#1F73F5'];
+  const onPrimary = colors.onPrimary || '#FFFFFF';
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScreenStateWrapper
@@ -106,7 +105,10 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
           />
 
           <SafeAreaView pointerEvents="box-none" style={styles.topOverlaySafe} edges={['top']}>
-            <BlurView intensity={80} tint={isDark ? 'dark' : 'light'} style={[styles.topFloatingMenu, { borderColor: colors.glassBorder || colors.separator, backgroundColor: colors.glassBg || colors.blurBg }]}>
+            <BlurView intensity={85} tint={isDark ? 'dark' : 'light'} style={[styles.topFloatingMenu, { borderColor: colors.glassBorder || colors.separator }]}>
+              <LinearGradient colors={isDark ? ['rgba(20, 32, 56, 0.78)', 'rgba(11, 20, 36, 0.86)'] : ['rgba(255, 255, 255, 0.88)', 'rgba(242, 247, 255, 0.82)']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
+              <View pointerEvents="none" style={[styles.topSheen, { backgroundColor: colors.specHighlight || 'rgba(255,255,255,0.22)' }]} />
+
               <View style={styles.headerRow}>
                 <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Mon activité</Text>
                 <Pressable
@@ -114,9 +116,9 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
                   accessible={true} accessibilityRole="button"
                   accessibilityLabel={isAuthenticated ? 'Exporter le parcours en GPX ou JSON' : 'Export GPX verrouillé, créer un compte Cloud'}
                   testID="activity-export-button"
-                  style={({ pressed }) => [styles.exportBtn, { backgroundColor: colors.surfaceSecondary, opacity: pressed ? 0.75 : 1 }]}
+                  style={({ pressed }) => [styles.exportBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : colors.surfaceSecondary, borderColor: colors.glassBorder || colors.separator, opacity: pressed ? 0.75 : 1 }]}
                 >
-                  <Ionicons name={isAuthenticated ? 'share-outline' : 'lock-closed-outline'} size={18} color={colors.primary} />
+                  <Ionicons name={isAuthenticated ? 'share-outline' : 'lock-closed-outline'} size={18} color={colors.text} />
                 </Pressable>
               </View>
 
@@ -142,9 +144,16 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
                         key={dateStr}
                         onPress={() => { triggerSelectionHaptic(); setIsPlaying(false); setSelectedDateKey(dateStr); setProgress(1); setIsFreeCamera(false); }}
                         accessible={true} accessibilityRole="button" accessibilityState={{ selected: isSelected }} accessibilityLabel={`Sélectionner le jour ${label}`}
-                        style={[styles.dayChip, { backgroundColor: isSelected ? colors.primary : colors.surfaceSecondary, borderColor: colors.separator }]}
                       >
-                        <Text style={[styles.dayChipText, { color: isSelected ? (colors.onPrimary || '#FFFFFF') : colors.text }]}>{label}</Text>
+                        {isSelected ? (
+                          <LinearGradient colors={ctaGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.dayChip}>
+                            <Text style={[styles.dayChipText, { color: onPrimary }]}>{label}</Text>
+                          </LinearGradient>
+                        ) : (
+                          <View style={[styles.dayChip, { backgroundColor: isDark ? 'rgba(13, 24, 44, 0.7)' : colors.surfaceSecondary, borderColor: colors.glassBorder || colors.separator, borderWidth: 1 }]}>
+                            <Text style={[styles.dayChipText, { color: colors.text }]}>{label}</Text>
+                          </View>
+                        )}
                       </Pressable>
                     );
                   })}
@@ -153,7 +162,7 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
             </BlurView>
           </SafeAreaView>
 
-          <View pointerEvents="box-none" style={[styles.bottomFloatingWrap, { bottom: Math.max(12, insets.bottom + 4) + 74 }]}>
+          <View pointerEvents="box-none" style={[styles.bottomFloatingWrap, { bottom: Math.max(12, insets.bottom + 4) + 76 }]}>
             <HeroPathScrubber
               progress={progress} onSeek={(ratio) => { if (isPlaying) setIsPlaying(false); setProgress(ratio); }}
               isPlaying={isPlaying} onTogglePlay={() => { if (isPlaying) setIsPlaying(false); else { if (progress >= 0.99) setProgress(0); setIsPlaying(true); } }}
@@ -174,12 +183,13 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   mapStage: { flex: 1, width: '100%', height: '100%', position: 'relative' },
   topOverlaySafe: { position: 'absolute', top: 0, left: 12, right: 12, zIndex: 10 },
-  topFloatingMenu: { marginTop: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 22, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden', gap: 8 },
+  topFloatingMenu: { marginTop: 6, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 24, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden', gap: 10 },
+  topSheen: { position: 'absolute', top: 0, left: 24, right: 24, height: 1, zIndex: 2 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  exportBtn: { minWidth: 44, minHeight: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
-  title: { ...typography.title },
+  exportBtn: { minWidth: 44, minHeight: 44, borderRadius: 22, borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
+  title: { ...typography.largeTitle, fontSize: 25 },
   daysRow: { gap: 8, paddingTop: 2 },
-  dayChip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', alignItems: 'center' },
-  dayChipText: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  dayChip: { minHeight: 40, paddingHorizontal: 15, borderRadius: 20, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
+  dayChipText: { fontSize: 13, fontWeight: '700', ...typography.tabular },
   bottomFloatingWrap: { position: 'absolute', left: 12, right: 12, zIndex: 10 },
 });

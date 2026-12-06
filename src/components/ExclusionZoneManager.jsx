@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import MapView, { Circle, Marker } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
+import GlassCard from './GlassCard';
 import { useTheme } from '../context/ThemeContext';
 import { spacing, radius, typography } from '../theme/tokens';
 import ZonePickerModal from './ZonePickerModal';
@@ -123,7 +124,7 @@ export default function ExclusionZoneManager({ zones = [], currentLocation, onAd
       </View>
 
       <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">ZONES ACTIVES ({zones.length})</Text>
-      <View style={[styles.groupedList, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
+      <GlassCard borderRadius={radius.lg} style={styles.listGap}>
         {zones.length === 0 ? (
           <Text style={[styles.emptyText, { color: colors.textSecondary }]}>Aucune zone privée pour le moment. Touchez « Ajouter une zone privée » ci-dessus.</Text>
         ) : (
@@ -149,7 +150,7 @@ export default function ExclusionZoneManager({ zones = [], currentLocation, onAd
             </React.Fragment>
           ))
         )}
-      </View>
+      </GlassCard>
 
       <ZonePickerModal
         visible={isModalOpen} currentLocation={selectedCoords} initialName={zoneName} initialRadius={Number(zoneRadius) || 200}
@@ -180,7 +181,7 @@ const styles = StyleSheet.create({
   mapCard: { height: 190, borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden', marginBottom: spacing.xl },
   map: { flex: 1 },
   sectionHeader: { ...typography.sectionHeader, marginBottom: spacing.sm, marginLeft: spacing.xs },
-  groupedList: { borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden', marginBottom: spacing.xl },
+  listGap: { marginBottom: spacing.xl },
   emptyText: { padding: spacing.lg, fontSize: 14, lineHeight: 20, textAlign: 'center' },
   zoneRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: spacing.sm, gap: spacing.md },
   zoneBadge: { width: 36, height: 36, borderRadius: radius.sm, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, Switch, Alert, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import GlassCard from './GlassCard';
 import { useTheme } from '../context/ThemeContext';
 import { typography } from '../theme/tokens';
 import TransitRoutePickerModal from './TransitRoutePickerModal';
@@ -38,7 +39,7 @@ export default function FavoriteTransitManager({
   };
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
+    <GlassCard borderRadius={20} style={styles.cardGap} contentStyle={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.titleWrap}>
           <View style={[styles.iconBox, { backgroundColor: colors.primaryLight }]}>
@@ -128,12 +129,13 @@ export default function FavoriteTransitManager({
         onClose={() => setModalVisible(false)}
         onConfirmRoute={(payload) => { if (typeof onAddRoute === 'function') onAddRoute(payload); }}
       />
-    </View>
+    </GlassCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 18, borderCurve: 'continuous', borderWidth: 1, padding: 16, marginBottom: 16 },
+  cardGap: { marginBottom: 16 },
+  card: { padding: 16 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 },
   titleWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   iconBox: { width: 40, height: 40, borderRadius: 12, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },

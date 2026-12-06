@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, Pressable, Switch, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import GlassCard from './GlassCard';
 import { useTheme } from '../context/ThemeContext';
 import { typography } from '../theme/tokens';
 import { DEFAULT_WEEKLY_SCHEDULE } from '../services/localStorageService';
@@ -49,7 +50,7 @@ export default function WeeklyScheduleCard({ schedule, onSaveGenericSchedule, on
     <View style={styles.sectionWrap}>
       <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">PLAGE HORAIRE GÉNÉRIQUE (SEMAINE)</Text>
 
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
+      <GlassCard borderRadius={20} style={styles.cardGap} contentStyle={styles.card}>
         <View style={styles.titleRow}>
           <Ionicons name="time-outline" size={20} color={colors.primary} />
           <Text style={[styles.cardTitle, { color: colors.text }]} accessibilityRole="header">Plage horaire de suivi</Text>
@@ -95,11 +96,11 @@ export default function WeeklyScheduleCard({ schedule, onSaveGenericSchedule, on
           <Text style={[styles.primaryBtnText, { color: colors.onPrimary || '#FFFFFF' }]}>Enregistrer la plage horaire</Text>
         </Pressable>
         {Boolean(savedBanner) && <Text style={[styles.savedText, { color: colors.success }]} testID="schedule-saved-confirmation">{savedBanner}</Text>}
-      </View>
+      </GlassCard>
 
       <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">PERSONNALISATION PAR JOUR DE LA SEMAINE</Text>
 
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
+      <GlassCard borderRadius={20} style={styles.cardGap} contentStyle={styles.card}>
         <View style={styles.daysBar}>
           {ORDERED_DAYS.map((dayKey) => {
             const d = daysMap[dayKey] || DEFAULT_WEEKLY_SCHEDULE.days[dayKey];
@@ -149,7 +150,7 @@ export default function WeeklyScheduleCard({ schedule, onSaveGenericSchedule, on
             </>
           )}
         </View>
-      </View>
+      </GlassCard>
 
       <TimePickerModal visible={pickerConfig.visible} title={pickerConfig.title} initialValue={pickerConfig.value} onClose={() => setPickerConfig((p) => ({ ...p, visible: false }))} onConfirm={handleConfirmTime} />
     </View>
@@ -159,7 +160,8 @@ export default function WeeklyScheduleCard({ schedule, onSaveGenericSchedule, on
 const styles = StyleSheet.create({
   sectionWrap: { marginBottom: 8 },
   sectionHeader: { fontSize: 12, fontWeight: '600', letterSpacing: 0.6, marginBottom: 8, marginLeft: 4 },
-  card: { borderRadius: 18, borderCurve: 'continuous', borderWidth: 1, padding: 16, marginBottom: 20 },
+  cardGap: { marginBottom: 20 },
+  card: { padding: 16 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   cardTitle: { ...typography.headline, fontSize: 17 },
   inputsRow: { flexDirection: 'row', gap: 12, marginBottom: 12 },

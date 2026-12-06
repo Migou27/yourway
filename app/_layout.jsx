@@ -10,6 +10,7 @@ import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
 import { I18nProvider } from '../src/context/I18nContext';
 import { AuthProvider } from '../src/context/AuthContext';
 import { TrackingProvider } from '../src/context/TrackingContext';
+import { useLiveActivitySync } from '../src/hooks/useLiveActivitySync';
 import { subscribeToNotificationResponses } from '../src/services/notificationService';
 
 export const unstable_settings = {
@@ -23,6 +24,7 @@ export function ErrorBoundary({ error, retry }) {
 function RootNavigation() {
   const { colors } = useTheme();
   const router = useRouter();
+  useLiveActivitySync();
 
   useEffect(() => subscribeToNotificationResponses((url) => router.push(url)), [router]);
 

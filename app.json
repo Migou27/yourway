@@ -21,6 +21,8 @@
         "NSLocationAlwaysAndWhenInUseUsageDescription": "YourWay utilise votre position en arrière-plan pour tracer automatiquement vos parcours dans le respect de vos horaires et zones d'exclusion.",
         "NSLocationAlwaysUsageDescription": "YourWay utilise votre position en arrière-plan pour enregistrer vos trajets.",
         "NSMotionUsageDescription": "YourWay utilise le podomètre intégré de l'iPhone pour afficher votre distance réellement marchée au quotidien.",
+        "NSSupportsLiveActivities": true,
+        "NSSupportsLiveActivitiesFrequentUpdates": true,
         "UIBackgroundModes": [
           "location",
           "fetch"

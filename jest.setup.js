@@ -88,6 +88,14 @@ jest.mock('expo-blur', () => {
   };
 });
 
+jest.mock('expo-linear-gradient', () => {
+  const ReactLib = require('react');
+  const { View: RNView } = require('react-native');
+  return {
+    LinearGradient: (props) => ReactLib.createElement(RNView, props, props.children),
+  };
+});
+
 jest.mock('expo-location', () => ({
   Accuracy: { Balanced: 3 },
   ActivityType: { Fitness: 2 },

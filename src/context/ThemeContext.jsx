@@ -6,16 +6,16 @@ import { lightColors, darkColors } from '../theme/colors';
 const THEME_STORAGE_KEY = '@yourway_theme_mode';
 
 const ThemeContext = createContext({
-  themeMode: 'system',
-  isDark: false,
-  colors: lightColors,
+  themeMode: 'dark',
+  isDark: true,
+  colors: darkColors,
   toggleTheme: () => {},
   setThemeMode: () => {},
 });
 
 export function ThemeProvider({ children, initialThemeMode = null }) {
   const systemColorScheme = useColorScheme();
-  const [themeMode, setThemeModeState] = useState(initialThemeMode || 'system');
+  const [themeMode, setThemeModeState] = useState(initialThemeMode || 'dark');
 
   useEffect(() => {
     let isMounted = true;

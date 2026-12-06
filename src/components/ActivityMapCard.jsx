@@ -50,10 +50,10 @@ export default function ActivityMapCard({
     moveCameraToTarget(center, true);
   };
 
-  const ghostSolidColor = colors.mapPolylineGhost || 'rgba(0,87,217,0.18)';
-  const ghostDashedColor = colors.mapPolylineGhostDashed || 'rgba(0,87,217,0.14)';
-  const activeDashedColor = colors.mapPolylineDashed || 'rgba(0,87,217,0.50)';
-  const activeHaloColor = colors.mapPolylineHalo || 'rgba(0,87,217,0.22)';
+  const ghostSolidColor = colors.mapPolylineGhost || 'rgba(47,140,255,0.24)';
+  const ghostDashedColor = colors.mapPolylineGhostDashed || 'rgba(47,140,255,0.16)';
+  const activeDashedColor = colors.mapPolylineDashed || 'rgba(47,140,255,0.56)';
+  const activeHaloColor = colors.mapPolylineHalo || 'rgba(47,140,255,0.32)';
 
   return (
     <View style={[styles.mapContainer, { minHeight: Math.max(540, windowHeight - 75) }]}>
@@ -84,7 +84,7 @@ export default function ActivityMapCard({
         {activeSegments.map((seg, idx) => (
           <React.Fragment key={`active-seg-${idx}`}>
             {seg.type !== 'dashed' && (
-              <Polyline coordinates={seg.coordinates} strokeColor={activeHaloColor} strokeWidth={10} />
+              <Polyline coordinates={seg.coordinates} strokeColor={activeHaloColor} strokeWidth={13} />
             )}
             <Polyline
               coordinates={seg.coordinates}
@@ -106,14 +106,16 @@ export default function ActivityMapCard({
             title={`Position à ${currentTimeFormatted}`}
             description={currentLabel}
           >
-            <View style={[styles.puckHalo, { backgroundColor: activeHaloColor, borderColor: colors.gold || colors.primary }]}>
-              <View style={[styles.puckCore, { backgroundColor: colors.primary }]} />
+            <View style={[styles.puckGoldRing, { borderColor: colors.gold || '#F5B841', backgroundColor: 'rgba(46, 213, 152, 0.25)' }]}>
+              <View style={[styles.puckEmerald, { backgroundColor: colors.walk || '#2ED598' }]}>
+                <View style={styles.puckWhiteCore} />
+              </View>
             </View>
           </Marker>
         )}
       </MapView>
 
-      <View pointerEvents="box-none" style={[styles.gpsFloatingWrap, { bottom: Math.max(12, insets.bottom + 4) + 266 }]}>
+      <View pointerEvents="box-none" style={[styles.gpsFloatingWrap, { bottom: Math.max(12, insets.bottom + 4) + 276 }]}>
         <Pressable
           onPress={handleRecenter}
           accessible={true} accessibilityRole="button"
@@ -132,7 +134,7 @@ export default function ActivityMapCard({
               },
             ]}
           >
-            <Ionicons name={isFreeCamera ? 'locate' : 'navigate'} size={17} color={isFreeCamera ? onPrimary : colors.primary} />
+            <Ionicons name={isFreeCamera ? 'locate' : 'navigate-outline'} size={17} color={isFreeCamera ? onPrimary : colors.text} />
             <Text style={[styles.gpsBtnText, { color: isFreeCamera ? onPrimary : colors.text }]}>
               {isFreeCamera ? 'Recentrer' : 'Suivi fixe'}
             </Text>
@@ -146,12 +148,13 @@ export default function ActivityMapCard({
 const styles = StyleSheet.create({
   mapContainer: { flex: 1, width: '100%', height: '100%', position: 'relative' },
   map: { flex: 1, width: '100%', height: '100%' },
-  puckHalo: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, justifyContent: 'center', alignItems: 'center' },
-  puckCore: { width: 14, height: 14, borderRadius: 7, borderWidth: 2.5, borderColor: '#FFFFFF' },
+  puckGoldRing: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, justifyContent: 'center', alignItems: 'center' },
+  puckEmerald: { width: 22, height: 22, borderRadius: 11, justifyContent: 'center', alignItems: 'center' },
+  puckWhiteCore: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#FFFFFF' },
   gpsFloatingWrap: { position: 'absolute', right: 14, zIndex: 15 },
   gpsBtn: {
-    minHeight: 44, paddingHorizontal: 14, borderRadius: radius.pill, borderCurve: 'continuous',
-    borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 6, overflow: 'hidden',
+    minHeight: 44, paddingHorizontal: 15, borderRadius: radius.pill, borderCurve: 'continuous',
+    borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 7, overflow: 'hidden',
   },
   gpsBtnText: { fontSize: 13, fontWeight: '700', letterSpacing: -0.2 },
 });
