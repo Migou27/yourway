@@ -89,7 +89,7 @@ export default function HomeScreen({ isLoading: propLoading, isError: propError,
                 <View style={styles.flexOne}>
                   <Text style={[styles.walkingHeroTitle, { color: colors.text }]}>Distance marchée</Text>
                   <Text style={[styles.walkingHeroSub, { color: colors.textSecondary }]}>
-                    {summary.isHardwarePedometer ? 'Podomètre iPhone' : 'Estimation marche'} · {stepsCount} pas
+                    {stepsCount > 0 ? `${stepsCount.toLocaleString('fr-FR')} pas aujourd’hui` : 'Calculée par votre iPhone'}
                   </Text>
                 </View>
               </View>
@@ -99,9 +99,7 @@ export default function HomeScreen({ isLoading: propLoading, isError: propError,
             <View style={styles.secondaryMetricsRow}>
               <View style={styles.metricCol}>
                 <Text style={[styles.metricValue, { color: colors.primary }]}>{summary.totalDistanceKm} km</Text>
-                <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
-                  Trajet total · {summary.pointCount || 0} pts
-                </Text>
+                <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Trajet total</Text>
               </View>
               <View style={[styles.metricCol, styles.metricDivider, { borderColor: colors.separator }]}>
                 <Text style={[styles.metricValue, { color: colors.text }]}>{summary.firstActivityTime || '--:--'}</Text>

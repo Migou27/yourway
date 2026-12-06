@@ -59,8 +59,8 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
 
   const promptCloudAccount = (featureTitle) => {
     Alert.alert(
-      `${featureTitle} · Compte Cloud requis`,
-      'Créez un compte YourWay gratuit (chiffrement E2EE) pour débloquer l’historique mensuel, l’export GPX/JSON et la sauvegarde multi-appareils.',
+      `${featureTitle} · Compte requis`,
+      'Créez un compte gratuit pour consulter votre historique mensuel, exporter vos trajets et sauvegarder vos données en toute confidentialité.',
       [{ text: 'Plus tard', style: 'cancel' }, { text: 'Créer un compte', onPress: () => router.push('/(auth)/register') }]
     );
   };
@@ -73,15 +73,15 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
 
   const handleExportTrip = () => {
     triggerLightHaptic();
-    if (!isAuthenticated) { promptCloudAccount('Export GPX / JSON'); return; }
+    if (!isAuthenticated) { promptCloudAccount('Export de parcours'); return; }
     if (!summary.points || summary.points.length === 0) {
-      Alert.alert('Aucun tracé', 'Aucun point GPS enregistré sur cette période à exporter.'); return;
+      Alert.alert('Aucun tracé', 'Aucun déplacement enregistré sur cette période à exporter.'); return;
     }
     const label = selectedDateKey || availableDates[0] || selectedPeriod;
-    Alert.alert('Exporter le parcours', `Choisissez le format d’export pour ${label} (${summary.pointCount} pts) :`, [
+    Alert.alert('Exporter le parcours', `Choisissez le format souhaité pour ${label} :`, [
       { text: 'Annuler', style: 'cancel' },
-      { text: 'GPX (Apple Plans / Strava)', onPress: () => exportAndShareTrip(label, summary.points, 'gpx') },
-      { text: 'JSON brut', onPress: () => exportAndShareTrip(label, summary.points, 'json') },
+      { text: 'Fichier GPS (.gpx)', onPress: () => exportAndShareTrip(label, summary.points, 'gpx') },
+      { text: 'Données complètes (.json)', onPress: () => exportAndShareTrip(label, summary.points, 'json') },
     ]);
   };
 

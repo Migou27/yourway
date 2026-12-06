@@ -9,9 +9,9 @@ const translations = {
       settings: 'Paramètres',
     },
     status: {
-      active: 'Suivi arrière-plan actif',
-      out_of_schedule: 'Hors plage horaire (Suivi suspendu)',
-      in_exclusion_zone: 'Zone de non-suivi (Filtrage local actif)',
+      active: 'Suivi actif',
+      out_of_schedule: 'En pause · Hors horaire',
+      in_exclusion_zone: 'En pause · Zone privée',
       paused: 'Suivi en pause',
     },
     common: {

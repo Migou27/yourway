@@ -33,12 +33,12 @@ export default function CloudAccountSection({
       const res = await onSyncNow();
       const nowTime = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
       const msg = res?.flushed > 0
-        ? `Coffre-fort chiffré synchronisé à ${nowTime} (${res.flushed} envoi${res.flushed > 1 ? 's' : ''})`
+        ? `Sauvegarde terminée à ${nowTime}`
         : res?.skippedReason === 'offline'
-        ? `Hors-ligne · ${res.pending || 0} élément(s) en file d'attente chiffrée`
+        ? `Hors connexion · sauvegarde mise en attente`
         : user?.isDemo
-        ? `Mode Démo local actif (${nowTime})`
-        : `Sauvegarde chiffrée à jour (${nowTime})`;
+        ? `Mode découverte actif (${nowTime})`
+        : `Vos données sont à jour (${nowTime})`;
       setSyncMessage(msg);
       AccessibilityInfo.announceForAccessibility?.(msg);
       triggerSuccessHaptic();
@@ -53,8 +53,8 @@ export default function CloudAccountSection({
     try {
       const res = await onRestoreBackup();
       const msg = res?.restored
-        ? `Restauration E2EE terminée (${res.daysCount || 0} jour${res.daysCount > 1 ? 's' : ''} déchiffré${res.daysCount > 1 ? 's' : ''})`
-        : 'Aucune sauvegarde Cloud chiffrée disponible pour ce compte.';
+        ? `Sauvegarde récupérée (${res.daysCount || 0} jour${res.daysCount > 1 ? 's' : ''})`
+        : 'Aucune sauvegarde disponible pour ce compte.';
       setSyncMessage(msg);
       AccessibilityInfo.announceForAccessibility?.(msg);
       triggerSuccessHaptic();
@@ -67,7 +67,7 @@ export default function CloudAccountSection({
     return (
       <View style={styles.sectionWrap}>
         <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">
-          COMPTE CLOUD CHIFFRÉ (E2EE)
+          COMPTE & SAUVEGARDE
         </Text>
         <View style={[styles.card, { backgroundColor: colors.card }]}>
           <View style={styles.topRow}>
@@ -75,21 +75,21 @@ export default function CloudAccountSection({
               <Ionicons name="lock-closed-outline" size={22} color={colors.primary} />
             </View>
             <View style={styles.infoCol}>
-              <Text style={[styles.title, { color: colors.text }]}>Mode Local-First actif</Text>
+              <Text style={[styles.title, { color: colors.text }]}>Vos données restent sur cet iPhone</Text>
               <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-                Créez un compte gratuit pour débloquer le coffre-fort Cloud chiffré, la vue Mois, les trajets favoris illimités et l’export GPX/JSON.
+                Créez un compte gratuit pour sauvegarder vos parcours de manière chiffrée, consulter votre historique mensuel et enregistrer tous vos trajets habituels.
               </Text>
             </View>
           </View>
           <View style={styles.btnGroup}>
             <Pressable
               onPress={() => { triggerSelectionHaptic(); onNavigateRegister(); }}
-              accessible={true} accessibilityRole="button" accessibilityLabel="Créer un compte Cloud chiffré"
+              accessible={true} accessibilityRole="button" accessibilityLabel="Créer un compte gratuit"
               testID="settings-register-button"
               style={({ pressed }) => [styles.primaryBtn, { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
             >
               <Ionicons name="cloud-upload-outline" size={18} color={colors.onPrimary || '#FFFFFF'} />
-              <Text style={[styles.primaryBtnText, { color: colors.onPrimary || '#FFFFFF' }]}>Créer un compte Cloud</Text>
+              <Text style={[styles.primaryBtnText, { color: colors.onPrimary || '#FFFFFF' }]}>Créer un compte gratuit</Text>
             </Pressable>
             <View style={styles.secondaryRow}>
               <Pressable
@@ -118,7 +118,7 @@ export default function CloudAccountSection({
   return (
     <View style={styles.sectionWrap}>
       <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">
-        COFFRE-FORT CLOUD CHIFFRÉ (E2EE)
+        MON COMPTE
       </Text>
       <View style={[styles.card, { backgroundColor: colors.card }]}>
         <View style={styles.profileRow}>
@@ -129,26 +129,26 @@ export default function CloudAccountSection({
             <Text style={[styles.title, { color: colors.text }]}>{user?.fullName || 'Utilisateur YourWay'}</Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{user?.email}</Text>
             <Text style={[styles.vaultMeta, { color: colors.textMuted }]}>
-              {syncMeta.pendingCount > 0 ? `${syncMeta.pendingCount} en file · ` : ''}Chiffrement E2EE actif · Vue Mois & Export GPX débloqués
+              {syncMeta.pendingCount > 0 ? `${syncMeta.pendingCount} en attente · ` : ''}Sauvegarde chiffrée active · Accès complet
             </Text>
           </View>
           <View style={[styles.badge, { backgroundColor: colors.walkLight || colors.successLight }]}>
-            <Text style={[styles.badgeText, { color: colors.walk || colors.successText }]}>{user?.isDemo ? 'DÉMO' : 'E2EE'}</Text>
+            <Text style={[styles.badgeText, { color: colors.walk || colors.successText }]}>{user?.isDemo ? 'DÉMO' : 'PROTÉGÉ'}</Text>
           </View>
         </View>
 
         <View style={[styles.separator, { backgroundColor: colors.separator }]} />
-        <Pressable onPress={handleManualSync} disabled={isBusy} accessible={true} accessibilityRole="button" accessibilityLabel="Synchroniser les données chiffrées vers Supabase" style={({ pressed }) => [styles.actionRow, { opacity: pressed ? 0.7 : 1 }]}>
+        <Pressable onPress={handleManualSync} disabled={isBusy} accessible={true} accessibilityRole="button" accessibilityLabel="Sauvegarder mes parcours maintenant" style={({ pressed }) => [styles.actionRow, { opacity: pressed ? 0.7 : 1 }]}>
           {isBusy ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="cloud-upload-outline" size={20} color={colors.primary} />}
-          <Text style={[styles.actionText, { color: colors.primary }]}>Sauvegarder vers le Cloud chiffré</Text>
+          <Text style={[styles.actionText, { color: colors.primary }]}>Sauvegarder maintenant</Text>
         </Pressable>
 
         {!user?.isDemo && (
           <>
             <View style={[styles.separator, { backgroundColor: colors.separator }]} />
-            <Pressable onPress={handleRestore} disabled={isBusy} accessible={true} accessibilityRole="button" accessibilityLabel="Restaurer la sauvegarde chiffrée depuis Supabase" style={({ pressed }) => [styles.actionRow, { opacity: pressed ? 0.7 : 1 }]}>
+            <Pressable onPress={handleRestore} disabled={isBusy} accessible={true} accessibilityRole="button" accessibilityLabel="Récupérer ma sauvegarde sur cet iPhone" style={({ pressed }) => [styles.actionRow, { opacity: pressed ? 0.7 : 1 }]}>
               <Ionicons name="cloud-download-outline" size={20} color={colors.primary} />
-              <Text style={[styles.actionText, { color: colors.primary }]}>Restaurer depuis le Cloud</Text>
+              <Text style={[styles.actionText, { color: colors.primary }]}>Récupérer ma sauvegarde</Text>
             </Pressable>
           </>
         )}
@@ -156,15 +156,15 @@ export default function CloudAccountSection({
         {Boolean(syncMessage) && <Text style={[styles.syncFeedback, { color: colors.successText || colors.success }]}>{syncMessage}</Text>}
 
         <View style={[styles.separator, { backgroundColor: colors.separator }]} />
-        <Pressable onPress={() => { triggerSelectionHaptic(); onLogout(); }} accessible={true} accessibilityRole="button" accessibilityLabel="Se déconnecter et revenir en mode Local-First" testID="logout-button" style={({ pressed }) => [styles.actionRow, { opacity: pressed ? 0.7 : 1 }]}>
+        <Pressable onPress={() => { triggerSelectionHaptic(); onLogout(); }} accessible={true} accessibilityRole="button" accessibilityLabel="Se déconnecter" testID="logout-button" style={({ pressed }) => [styles.actionRow, { opacity: pressed ? 0.7 : 1 }]}>
           <Ionicons name="log-out-outline" size={20} color={colors.textSecondary} />
-          <Text style={[styles.actionText, { color: colors.text }]}>Se déconnecter (Mode Local)</Text>
+          <Text style={[styles.actionText, { color: colors.text }]}>Se déconnecter</Text>
         </Pressable>
 
         <View style={[styles.separator, { backgroundColor: colors.separator }]} />
         <Pressable onPress={() => { triggerWarningHaptic(); onDeleteAccount(); }} accessible={true} accessibilityRole="button" accessibilityLabel="Supprimer définitivement mon compte" testID="delete-account-button" style={({ pressed }) => [styles.actionRow, { opacity: pressed ? 0.7 : 1 }]}>
           <Ionicons name="trash-outline" size={20} color={colors.danger} />
-          <Text style={[styles.actionText, { color: colors.danger }]}>Supprimer définitivement mon compte (RGPD)</Text>
+          <Text style={[styles.actionText, { color: colors.danger }]}>Supprimer définitivement mon compte</Text>
         </Pressable>
       </View>
     </View>

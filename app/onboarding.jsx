@@ -67,11 +67,11 @@ export default function OnboardingScreen() {
         <View style={[styles.privacyBanner, { backgroundColor: colors.card, borderColor: colors.separator }]}>
           <View style={styles.privacyRow}>
             <Ionicons name="phone-portrait-outline" size={20} color={colors.primary} />
-            <Text style={[styles.privacyText, { color: colors.text }]}>Fonctionnement 100 % local sans création de compte obligatoire.</Text>
+            <Text style={[styles.privacyText, { color: colors.text }]}>Utilisable immédiatement, sans création de compte obligatoire.</Text>
           </View>
           <View style={styles.privacyRow}>
             <Ionicons name="shield-checkmark-outline" size={20} color={colors.success} />
-            <Text style={[styles.privacyText, { color: colors.text }]}>Vos horaires et zones de non-suivi sont filtrés localement sur cet iPhone.</Text>
+            <Text style={[styles.privacyText, { color: colors.text }]}>Vos horaires et lieux privés sont respectés directement sur votre iPhone.</Text>
           </View>
         </View>
 

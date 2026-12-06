@@ -148,7 +148,7 @@ export default function ScreenStateWrapper({
           testID="screen-state-offline-banner"
         >
           <Ionicons name="cloud-offline" size={16} color={bannerFg} />
-          <Text style={[styles.offlineBannerText, { color: bannerFg }]}>Mode local hors-ligne · Données sur cet iPhone</Text>
+          <Text style={[styles.offlineBannerText, { color: bannerFg }]}>Hors connexion · Vos parcours restent sur cet iPhone</Text>
         </View>
       )}
       <View style={styles.childrenWrapper}>{children}</View>

@@ -7,10 +7,7 @@ import TransitStationSelectorView from './TransitStationSelectorView';
 import { FRENCH_CITIES, searchTransitLines, searchSncfStations, fetchLineStationsAndGeometry, fetchExactRailRoute } from '../services/transitService';
 import { triggerSelectionHaptic, triggerSuccessHaptic } from '../utils/haptics';
 
-const MODE_FILTERS = [
-  { key: 'ALL', label: 'Tous' }, { key: 'RER', label: 'RER' }, { key: 'Metro', label: 'Métro' },
-  { key: 'Tram', label: 'Tram' }, { key: 'Train', label: 'Train' },
-];
+const MODE_FILTERS = [{ key: 'ALL', label: 'Tous' }, { key: 'RER', label: 'RER' }, { key: 'Metro', label: 'Métro' }, { key: 'Tram', label: 'Tram' }, { key: 'Train', label: 'Train' }];
 const SNCF_LINE = { id: 'SNCF:TGV', code: 'SNCF', name: 'Train SNCF (TGV / TER)', mode: 'Train', color: '#0088CE', city: 'France' };
 
 export default function TransitRoutePickerModal({ visible, onClose, onConfirmRoute }) {

@@ -18,10 +18,10 @@ const THEME_OPTIONS = [
 ];
 
 const SIM_STATES = [
-  { label: 'Nominal', state: { isLoading: false, isError: false, isOffline: false } },
-  { label: 'Skeleton', state: { isLoading: true, isError: false, isOffline: false } },
+  { label: 'Normal', state: { isLoading: false, isError: false, isOffline: false } },
+  { label: 'Chargement', state: { isLoading: true, isError: false, isOffline: false } },
   { label: 'Erreur', state: { isLoading: false, isError: true, isOffline: false } },
-  { label: 'Hors-ligne', state: { isLoading: false, isError: false, isOffline: true } },
+  { label: 'Hors connexion', state: { isLoading: false, isError: false, isOffline: true } },
 ];
 
 export default function SettingsScreen() {
@@ -36,17 +36,17 @@ export default function SettingsScreen() {
 
   const handleDeleteAccount = () => Alert.alert(
     'Supprimer définitivement le compte',
-    'Cette action est irréversible. Toutes vos données Cloud chiffrées seront supprimées conformément au RGPD.',
+    'Cette action est irréversible. Toutes vos données sauvegardées seront effacées définitivement.',
     [{ text: 'Annuler', style: 'cancel' }, { text: 'Supprimer', style: 'destructive', onPress: () => deleteAccount() }]
   );
 
   const handleToggleMockData = async (enabled) => {
     if (enabled) {
       triggerSuccessHaptic(); await loadMockData();
-      setMockBanner('Mock Data chargée (3 jours de tracés GPS à Paris).');
+      setMockBanner('3 journées d’exemple ont été chargées.');
     } else {
       triggerWarningHaptic(); await clearMockData();
-      setMockBanner('Tracés de démonstration vidés.');
+      setMockBanner('Les parcours d’exemple ont été retirés.');
     }
   };
 
@@ -126,7 +126,7 @@ export default function SettingsScreen() {
               <View style={[styles.iosBadge, { backgroundColor: colors.walk || colors.success }]}>
                 <Ionicons name="shield-checkmark" size={16} color="#FFFFFF" />
               </View>
-              <Text style={[styles.rowTitle, { color: colors.text }]}>Autorisations système (GPS & Notifs)</Text>
+              <Text style={[styles.rowTitle, { color: colors.text }]}>Localisation et notifications</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </Pressable>
@@ -140,8 +140,8 @@ export default function SettingsScreen() {
                 <Ionicons name="flask" size={16} color="#FFFFFF" />
               </View>
               <View style={styles.flexOne}>
-                <Text style={[styles.rowTitle, { color: colors.text }]}>Charger la Mock Data</Text>
-                <Text style={[styles.rowSubtitle, { color: colors.textSecondary }]}>Parcours complets (Aujourd’hui, Hier, Avant-hier)</Text>
+                <Text style={[styles.rowTitle, { color: colors.text }]}>Afficher des parcours d’exemple</Text>
+                <Text style={[styles.rowSubtitle, { color: colors.textSecondary }]}>Ajoute 3 journées de démonstration pour explorer la carte</Text>
               </View>
             </View>
             <Switch
@@ -153,7 +153,7 @@ export default function SettingsScreen() {
           {Boolean(mockBanner) && <Text style={[styles.mockFeedback, { color: colors.primary }]}>{mockBanner}</Text>}
           <View style={[styles.insetSeparator, { backgroundColor: colors.separator }]} />
           <View style={styles.simBlock}>
-            <Text style={[styles.simLabel, { color: colors.textSecondary }]}>Simulateur des 5 états d’écran</Text>
+            <Text style={[styles.simLabel, { color: colors.textSecondary }]}>Tester les états de l’application</Text>
             <View style={styles.simRow}>
               {SIM_STATES.map((item) => (
                 <Pressable

@@ -58,9 +58,9 @@ export default function LoginScreen() {
             <View style={[styles.logoBadge, { backgroundColor: colors.primary }]}>
               <Ionicons name="lock-closed" size={28} color="#FFFFFF" />
             </View>
-            <Text style={[styles.appTitle, { color: colors.text }]} accessibilityRole="header">Connexion Cloud</Text>
+            <Text style={[styles.appTitle, { color: colors.text }]} accessibilityRole="header">Connexion</Text>
             <Text style={[styles.appSubtitle, { color: colors.textSecondary }]}>
-              Déverrouillez votre coffre-fort chiffré E2EE, la vue Mois et l’export GPX.
+              Retrouvez vos parcours sauvegardés, votre historique mensuel et vos lignes habituelles.
             </Text>
           </View>
 

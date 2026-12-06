@@ -105,7 +105,7 @@ export default function ZonePickerModal({ visible, currentLocation, initialName 
               style={[styles.searchInput, { color: colors.text }]}
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder="Adresse, ville ou village (API État data.gouv)..."
+              placeholder="Rechercher une adresse ou une ville..."
               placeholderTextColor={colors.textMuted}
               accessible={true}
               accessibilityLabel="Rechercher une adresse ou une commune en France"
@@ -137,7 +137,7 @@ export default function ZonePickerModal({ visible, currentLocation, initialName 
           </MapView>
           <View style={[styles.mapHintPill, { backgroundColor: isDark ? 'rgba(28,28,30,0.88)' : 'rgba(255,255,255,0.92)' }]}>
             <Ionicons name="hand-left-outline" size={14} color={colors.primary} />
-            <Text style={[styles.mapHintText, { color: colors.text }]}>Touchez la carte pour placer un cercle de {radius} m autour du point</Text>
+            <Text style={[styles.mapHintText, { color: colors.text }]}>Touchez la carte pour placer votre zone privée ({radius} m)</Text>
           </View>
         </View>
 

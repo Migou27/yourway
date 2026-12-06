@@ -67,7 +67,7 @@ export default function HeroPathScrubber({
               accessibilityLabel="Charger les données de démonstration"
               style={({ pressed }) => [styles.mockBtn, { backgroundColor: colors.primary, opacity: pressed ? 0.75 : 1 }]}
             >
-              <Text style={styles.mockBtnText}>Charger la Mock Data (Démo)</Text>
+              <Text style={styles.mockBtnText}>Voir un exemple de journée</Text>
             </Pressable>
           )}
         </View>

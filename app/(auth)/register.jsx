@@ -53,9 +53,9 @@ export default function RegisterScreen() {
             <Text style={[styles.backText, { color: colors.primary }]}>Retour</Text>
           </Pressable>
 
-          <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Créer un compte Cloud</Text>
+          <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Créer un compte</Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Votre mot de passe dérive localement votre clé de chiffrement E2EE : personne ne peut lire vos trajets en base.
+            Vos déplacements sont chiffrés sur votre iPhone avant toute sauvegarde : vous seul pouvez les consulter.
           </Text>
 
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.separator }]}>
@@ -123,7 +123,7 @@ export default function RegisterScreen() {
               accessible={true} accessibilityRole="button" accessibilityLabel="Valider la création du compte" testID="register-submit-button"
               style={({ pressed }) => [styles.primaryButton, { backgroundColor: colors.primary, opacity: pressed || isAuthLoading ? 0.75 : 1 }]}
             >
-              <Text style={styles.primaryButtonText}>{isAuthLoading ? 'Création...' : 'Créer mon compte chiffré'}</Text>
+              <Text style={styles.primaryButtonText}>{isAuthLoading ? 'Création...' : 'Créer mon compte'}</Text>
             </Pressable>
           </View>
         </ScrollView>

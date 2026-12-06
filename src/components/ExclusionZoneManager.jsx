@@ -121,7 +121,7 @@ export default function ExclusionZoneManager({ zones = [], currentLocation, onAd
               <View style={styles.zoneRow} testID={`exclusion-zone-item-${zone.id}`}>
                 <View style={styles.zoneInfo}>
                   <Text style={[styles.zoneTitle, { color: colors.text }]}>{zone.name}</Text>
-                  <Text style={[styles.zoneSub, { color: colors.textSecondary }]}>Rayon : {zone.radius} m · Filtrage local iPhone</Text>
+                  <Text style={[styles.zoneSub, { color: colors.textSecondary }]}>Rayon de {zone.radius} m · Pause automatique</Text>
                 </View>
                 <Pressable onPress={() => { triggerWarningHaptic(); onDeleteZone(zone.id); }} accessible={true} accessibilityRole="button" accessibilityLabel={`Supprimer la zone ${zone.name}`} testID={`delete-zone-${zone.id}`} style={({ pressed }) => [styles.deleteBtn, { backgroundColor: colors.dangerLight, opacity: pressed ? 0.7 : 1 }]}>
                   <Ionicons name="trash-outline" size={18} color={colors.danger} />

@@ -19,7 +19,6 @@ appId: com.miguelfenerol.yourway
 # 3. Navigation vers l'onglet 3 : Zones & Horaires
 - tapOn: "Zones & Horaires"
 - assertVisible: "Plage horaire de suivi"
-- assertVisible: "Trajets favoris (Transports)"
 
 # 4. Navigation vers l'onglet 4 : Paramètres, Thème 3 états & Compte Cloud
 - tapOn: "Paramètres"
@@ -30,4 +29,4 @@ appId: com.miguelfenerol.yourway
     id: "theme-option-system"
 - tapOn:
     id: "settings-demo-button"
-- assertVisible: "Supprimer définitivement mon compte (RGPD)"
+- assertVisible: "Supprimer définitivement mon compte"

@@ -24,8 +24,8 @@ export default function FavoriteTransitManager({
     triggerLightHaptic();
     if (isLimitReached) {
       Alert.alert(
-        'Trajets favoris illimités · Compte Cloud',
-        'En mode invité local, 1 trajet favori est inclus. Créez un compte gratuit (chiffré E2EE) pour enregistrer un nombre illimité de lignes et les synchroniser.',
+        'Trajets habituels illimités',
+        'Sans compte, vous pouvez enregistrer 1 ligne favorite. Créez un compte gratuit pour ajouter toutes vos lignes et les retrouver partout.',
         [
           { text: 'Plus tard', style: 'cancel' },
           { text: 'Créer un compte', onPress: () => { if (typeof onPromptCloudAccount === 'function') onPromptCloudAccount(); } },
@@ -45,12 +45,12 @@ export default function FavoriteTransitManager({
           </View>
           <View style={styles.titleTextWrap}>
             <Text style={[styles.cardTitle, { color: colors.text }]} accessibilityRole="header">
-              Trajets favoris (Transports)
+              Mes trajets habituels
             </Text>
             <Text style={[styles.cardSubtitle, { color: colors.textSecondary }]}>
               {isAuthenticated
-                ? 'Lignes illimitées · Reconstitution rail Aller & Retour'
-                : `${routes.length}/${FREE_LOCAL_ROUTE_LIMIT} trajet gratuit en local · Illimité avec compte`}
+                ? 'Vos lignes complètent automatiquement vos déplacements, même sous terre'
+                : `${routes.length}/${FREE_LOCAL_ROUTE_LIMIT} ligne incluse sans compte · Illimité avec compte`}
             </Text>
           </View>
         </View>
@@ -74,7 +74,7 @@ export default function FavoriteTransitManager({
       {routes.length === 0 ? (
         <View style={[styles.emptyBox, { backgroundColor: colors.surfaceSecondary }]}>
           <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-            Aucun trajet enregistré. Ajoutez vos lignes habituelles (RER, Métro, Train, Tram, TGV) pour reconstituer vos trajets souterrains ou hors-ligne.
+            Ajoutez vos lignes habituelles (métro, RER, train, tram) pour afficher un tracé fidèle même sous terre ou hors connexion.
           </Text>
         </View>
       ) : (
