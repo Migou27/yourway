@@ -2,6 +2,7 @@ import React from 'react';
 import { Text } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
 import AppErrorBoundary from '../../src/components/AppErrorBoundary';
+import FloatingGlassTabBar from '../../src/components/FloatingGlassTabBar';
 import TransitStationSelectorView from '../../src/components/TransitStationSelectorView';
 import { ThemeProvider } from '../../src/context/ThemeContext';
 import { buildGpxDocument } from '../../src/services/tripExportService';
@@ -61,5 +62,39 @@ describe('Qualité & Export YourWay — ErrorBoundary + GPX', () => {
       </ThemeProvider>
     );
     expect(getByText('RER A')).toBeTruthy();
+  });
+
+  test('FloatingGlassTabBar navigue via navigateToTab/emitter (Expo Router 58 sans prop navigation)', () => {
+    const navigateToTab = jest.fn();
+    const emit = jest.fn(() => ({ defaultPrevented: false }));
+    const state = {
+      index: 0,
+      routes: [
+        { key: 'index-1', name: 'index' },
+        { key: 'activity-2', name: 'activity' },
+        { key: 'rules-3', name: 'rules' },
+        { key: 'settings-4', name: 'settings' },
+      ],
+    };
+    const descriptors = {
+      'index-1': { options: { title: 'Accueil' } },
+      'activity-2': { options: { title: 'Mon activité' } },
+      'rules-3': { options: { title: 'Règles' } },
+      'settings-4': { options: { title: 'Paramètres' } },
+    };
+    const { getByTestId } = render(
+      <ThemeProvider>
+        <FloatingGlassTabBar
+          state={state}
+          descriptors={descriptors}
+          emitter={{ emit }}
+          navigateToTab={navigateToTab}
+          insets={{ bottom: 34 }}
+        />
+      </ThemeProvider>
+    );
+    fireEvent.press(getByTestId('floating-tab-activity'));
+    expect(emit).toHaveBeenCalledWith({ type: 'tabPress', target: 'activity-2', canPreventDefault: true });
+    expect(navigateToTab).toHaveBeenCalledWith('activity-2');
   });
 });

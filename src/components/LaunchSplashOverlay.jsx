@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { View, Text, Animated, Pressable, AccessibilityInfo, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, Text, Animated, Pressable, Modal, AccessibilityInfo, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import Constants from 'expo-constants';
 import AppBrandMark from './AppBrandMark';
@@ -8,43 +8,53 @@ import { useAuth } from '../context/AuthContext';
 import { useTracking } from '../context/TrackingContext';
 import { fonts, radius, typography } from '../theme/tokens';
 
-const SPLASH_DURATION_MS = 1650;
+const SPLASH_DURATION_MS = 1850;
+const IS_JEST = process.env.JEST_WORKER_ID !== undefined;
 
 /**
- * Écran d'ouverture animé (Title Screen Atlas Nocturne) — 1,6s puis transition automatique.
- * Un tap permet d'entrer instantanément ; désactivé en environnement Jest.
+ * Écran d'ouverture animé (Title Screen Atlas Nocturne) — 1,85 s en Modal overFullScreen
+ * (garanti au-dessus de react-native-screens), 100 % native driver, tap pour passer.
  */
 export default function LaunchSplashOverlay() {
   const { user, isAuthenticated } = useAuth();
   const { trackingStatus } = useTracking();
-  const [visible, setVisible] = useState(process.env.JEST_WORKER_ID === undefined);
+  const insets = useSafeAreaInsets();
+  const [visible, setVisible] = useState(!IS_JEST);
+  const [trackWidth, setTrackWidth] = useState(260);
   const fadeAnim = useRef(new Animated.Value(1)).current;
-  const scaleAnim = useRef(new Animated.Value(0.92)).current;
+  const scaleAnim = useRef(new Animated.Value(0.9)).current;
   const progressAnim = useRef(new Animated.Value(0)).current;
   const dismissedRef = useRef(false);
 
   const dismissNow = useCallback(() => {
     if (dismissedRef.current) return;
     dismissedRef.current = true;
-    Animated.timing(fadeAnim, { toValue: 0, duration: 260, useNativeDriver: true }).start(() => setVisible(false));
+    Animated.timing(fadeAnim, { toValue: 0, duration: 280, useNativeDriver: true }).start(() => setVisible(false));
   }, [fadeAnim]);
 
   useEffect(() => {
     if (!visible) return undefined;
     let timer = null;
-    AccessibilityInfo.isReduceMotionEnabled?.()
-      .then((reduced) => {
-        const dur = reduced ? 700 : SPLASH_DURATION_MS;
-        Animated.parallel([
-          Animated.spring(scaleAnim, { toValue: 1, friction: 8, tension: 70, useNativeDriver: true }),
-          Animated.timing(progressAnim, { toValue: 1, duration: dur - 220, useNativeDriver: false }),
-        ]).start();
-        timer = setTimeout(dismissNow, dur);
-      })
-      .catch(() => {
-        timer = setTimeout(dismissNow, SPLASH_DURATION_MS);
-      });
-    return () => { if (timer) clearTimeout(timer); };
+    let rafId = null;
+
+    const startIntro = (dur) => {
+      Animated.parallel([
+        Animated.spring(scaleAnim, { toValue: 1, friction: 8, tension: 65, useNativeDriver: true }),
+        Animated.timing(progressAnim, { toValue: 1, duration: dur - 240, useNativeDriver: true }),
+      ]).start();
+      timer = setTimeout(dismissNow, dur);
+    };
+
+    rafId = requestAnimationFrame(() => {
+      AccessibilityInfo.isReduceMotionEnabled?.()
+        .then((reduced) => startIntro(reduced ? 800 : SPLASH_DURATION_MS))
+        .catch(() => startIntro(SPLASH_DURATION_MS));
+    });
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      if (timer) clearTimeout(timer);
+    };
   }, [visible, dismissNow, scaleAnim, progressAnim]);
 
   if (!visible) return null;
@@ -58,25 +68,34 @@ export default function LaunchSplashOverlay() {
     paused: { label: 'En pause', color: '#8FA3C4' },
   };
   const statusInfo = statusMap[trackingStatus] || statusMap.active;
-  const barWidth = progressAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+  const fillTranslateX = progressAnim.interpolate({ inputRange: [0, 1], outputRange: [-trackWidth, 0] });
 
   return (
-    <Animated.View style={[styles.overlay, { opacity: fadeAnim }]} pointerEvents="auto">
-      <Pressable style={styles.flex} onPress={dismissNow} accessible={true} accessibilityRole="button" accessibilityLabel="Passer l'écran d'ouverture YourWay">
-        <View pointerEvents="none" style={styles.topoRingA} />
-        <View pointerEvents="none" style={styles.topoRingB} />
-        <View pointerEvents="none" style={styles.topoRingC} />
+    <Modal visible={visible} transparent animationType="none" presentationStyle="overFullScreen" statusBarTranslucent>
+      <Animated.View style={[styles.overlay, { opacity: fadeAnim }]}>
+        <Pressable
+          style={[styles.safe, { paddingTop: Math.max(24, insets.top + 12), paddingBottom: Math.max(24, insets.bottom + 14) }]}
+          onPress={dismissNow}
+          accessible={true}
+          accessibilityRole="button"
+          accessibilityLabel="Passer l'écran d'ouverture YourWay"
+        >
+          <View pointerEvents="none" style={styles.topoRingA} />
+          <View pointerEvents="none" style={styles.topoRingB} />
+          <View pointerEvents="none" style={styles.topoRingC} />
 
-        <SafeAreaView style={styles.safe}>
           <View style={styles.centerBlock}>
             <Animated.View style={[styles.logoWrap, { transform: [{ scale: scaleAnim }] }]}>
-              <AppBrandMark size={98} />
+              <AppBrandMark size={100} />
             </Animated.View>
             <Text style={styles.title}>YourWay</Text>
             <Text style={styles.subtitle}>L’empreinte de vos journées</Text>
 
-            <View style={styles.progressTrack}>
-              <Animated.View style={[styles.progressFill, { width: barWidth }]} />
+            <View
+              style={styles.progressTrack}
+              onLayout={(e) => { if (e.nativeEvent.layout.width > 0) setTrackWidth(e.nativeEvent.layout.width); }}
+            >
+              <Animated.View style={[styles.progressFill, { transform: [{ translateX: fillTranslateX }] }]} />
             </View>
           </View>
 
@@ -103,16 +122,15 @@ export default function LaunchSplashOverlay() {
               </View>
             </View>
           </View>
-        </SafeAreaView>
-      </Pressable>
-    </Animated.View>
+        </Pressable>
+      </Animated.View>
+    </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: '#070D19', zIndex: 999 },
-  flex: { flex: 1 },
-  safe: { flex: 1, justifyContent: 'space-between', paddingHorizontal: 24, paddingBottom: 14 },
+  overlay: { flex: 1, backgroundColor: '#070D19' },
+  safe: { flex: 1, justifyContent: 'space-between', paddingHorizontal: 24 },
   topoRingA: { position: 'absolute', top: -80, right: -80, width: 340, height: 300, borderRadius: 160, borderWidth: 1.2, borderColor: 'rgba(143, 184, 255, 0.09)' },
   topoRingB: { position: 'absolute', top: -120, right: -120, width: 440, height: 390, borderRadius: 200, borderWidth: 1, borderColor: 'rgba(143, 184, 255, 0.06)' },
   topoRingC: { position: 'absolute', bottom: -90, left: -110, width: 380, height: 320, borderRadius: 170, borderWidth: 1, borderColor: 'rgba(46, 213, 152, 0.07)' },
@@ -121,7 +139,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 40, color: '#F7FAFF', letterSpacing: -0.8, ...(fonts.displayExtraBold ? { fontFamily: fonts.displayExtraBold } : { fontWeight: '800' }) },
   subtitle: { fontSize: 15, color: '#9EB1D1', marginTop: 6, marginBottom: 28 },
   progressTrack: { width: '74%', height: 4, borderRadius: 2, backgroundColor: 'rgba(255, 255, 255, 0.10)', overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: 2, backgroundColor: '#2ED598' },
+  progressFill: { width: '100%', height: '100%', borderRadius: 2, backgroundColor: '#2ED598' },
   bottomBlock: { gap: 18 },
   accountPill: {
     flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10,
