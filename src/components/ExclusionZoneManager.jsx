@@ -47,7 +47,7 @@ export default function ExclusionZoneManager({ zones = [], currentLocation, onAd
     <View>
       <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">CARTE & ZONES DE NON-SUIVI</Text>
 
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.separator }]}>
+      <View style={[styles.card, { backgroundColor: colors.card }]}>
         <View style={styles.titleRow}>
           <Ionicons name="shield-outline" size={20} color={colors.danger} />
           <Text style={[styles.cardTitle, { color: colors.text }]} accessibilityRole="header">Ajouter une zone privée (200 m par défaut)</Text>
@@ -90,12 +90,12 @@ export default function ExclusionZoneManager({ zones = [], currentLocation, onAd
           <TextInput style={[styles.radiusInput, { backgroundColor: colors.background, color: colors.text, borderColor: colors.separator }]} value={zoneRadius} onChangeText={setZoneRadius} keyboardType="numeric" placeholder="200" placeholderTextColor={colors.textMuted} accessible={true} accessibilityLabel="Rayon de la zone en mètres" testID="zone-radius-input" />
         </View>
 
-        <Pressable onPress={handleCreate} accessible={true} accessibilityRole="button" accessibilityLabel="Ajouter la zone de non-suivi" testID="add-zone-button" style={({ pressed }) => [styles.primaryBtn, { backgroundColor: colors.primary, opacity: pressed ? 0.75 : 1 }]}>
-          <Text style={styles.primaryBtnText}>Ajouter la zone ({Number(zoneRadius) || 200} m)</Text>
+        <Pressable onPress={handleCreate} accessible={true} accessibilityRole="button" accessibilityLabel="Ajouter la zone de non-suivi" testID="add-zone-button" style={({ pressed }) => [styles.primaryBtn, { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+          <Text style={[styles.primaryBtnText, { color: colors.onPrimary || '#FFFFFF' }]}>Ajouter la zone ({Number(zoneRadius) || 200} m)</Text>
         </Pressable>
       </View>
 
-      <View style={[styles.mapCard, { backgroundColor: colors.card, borderColor: colors.separator }]}>
+      <View style={[styles.mapCard, { backgroundColor: colors.card }]}>
         <MapView ref={mapRef} style={styles.map} showsUserLocation={true} userInterfaceStyle={isDark ? 'dark' : 'light'} onPress={handleMapSelect} initialRegion={{ latitude: currentLocation.latitude, longitude: currentLocation.longitude, latitudeDelta: 0.03, longitudeDelta: 0.03 }}>
           <Marker coordinate={selectedCoords} title="Aperçu nouvelle zone" pinColor={colors.primary} />
           <Circle center={selectedCoords} radius={Number(zoneRadius) || 200} fillColor={colors.exclusionFill} strokeColor={colors.exclusionStroke} strokeWidth={1.5} />
@@ -109,7 +109,7 @@ export default function ExclusionZoneManager({ zones = [], currentLocation, onAd
       </View>
 
       <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">ZONES ACTIVES ({zones.length})</Text>
-      <View style={[styles.groupedList, { backgroundColor: colors.card, borderColor: colors.separator }]}>
+      <View style={[styles.groupedList, { backgroundColor: colors.card }]}>
         {zones.length === 0 ? (
           <Text style={[styles.emptyText, { color: colors.textSecondary }]}>Aucune zone active. Ajoutez votre domicile ou bureau ci-dessus.</Text>
         ) : (
@@ -136,8 +136,8 @@ export default function ExclusionZoneManager({ zones = [], currentLocation, onAd
 }
 
 const styles = StyleSheet.create({
-  sectionHeader: { fontSize: 13, fontWeight: '500', letterSpacing: 0.4, marginBottom: 8, marginLeft: 4 },
-  card: { borderRadius: 16, borderCurve: 'continuous', padding: 16, borderWidth: StyleSheet.hairlineWidth, marginBottom: 16 },
+  sectionHeader: { fontSize: 12, fontWeight: '600', letterSpacing: 0.6, marginBottom: 8, marginLeft: 4 },
+  card: { borderRadius: 18, borderCurve: 'continuous', padding: 16, marginBottom: 16 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   cardTitle: { fontSize: 17, fontWeight: '600', letterSpacing: -0.3 },
   helperText: { fontSize: 13, lineHeight: 18, marginBottom: 10 },
@@ -156,9 +156,9 @@ const styles = StyleSheet.create({
   radiusInput: { flex: 1, minHeight: 44, borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingHorizontal: 12, fontSize: 15, fontVariant: ['tabular-nums'] },
   primaryBtn: { minHeight: 46, borderRadius: 12, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
   primaryBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  mapCard: { height: 180, borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, marginBottom: 16 },
+  mapCard: { height: 180, borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden', marginBottom: 20 },
   map: { flex: 1 },
-  groupedList: { borderRadius: 16, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  groupedList: { borderRadius: 18, borderCurve: 'continuous', overflow: 'hidden', marginBottom: 20 },
   emptyText: { padding: 16, fontSize: 13, textAlign: 'center' },
   zoneRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 8 },
   zoneInfo: { flex: 1, marginRight: 10 },

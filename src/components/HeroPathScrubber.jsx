@@ -50,7 +50,7 @@ export default function HeroPathScrubber({
     <BlurView
       intensity={85}
       tint={isDark ? 'dark' : 'light'}
-      style={[styles.sheet, { borderColor: colors.separator, backgroundColor: isDark ? 'rgba(28,28,30,0.80)' : 'rgba(255,255,255,0.86)' }]}
+      style={[styles.sheet, { borderColor: colors.separator, backgroundColor: colors.blurBg }]}
     >
       <View style={styles.grabberWrap}>
         <View style={[styles.grabber, { backgroundColor: colors.separator }]} />
@@ -81,9 +81,9 @@ export default function HeroPathScrubber({
                 accessibilityRole="button"
                 accessibilityLabel={isPlaying ? 'Mettre en pause la lecture du parcours' : 'Lancer la lecture fluide du parcours'}
                 testID="hero-path-play-btn"
-                style={({ pressed }) => [styles.playBtn, { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1 }]}
+                style={({ pressed }) => [styles.playBtn, { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] }]}
               >
-                <Ionicons name={isPlaying ? 'pause' : 'play'} size={18} color="#FFFFFF" />
+                <Ionicons name={isPlaying ? 'pause' : 'play'} size={18} color={colors.onPrimary || '#FFFFFF'} />
               </Pressable>
 
               <View style={styles.telemetryLeft}>

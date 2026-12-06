@@ -103,7 +103,7 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
           />
 
           <SafeAreaView pointerEvents="box-none" style={styles.topOverlaySafe} edges={['top']}>
-            <BlurView intensity={80} tint={isDark ? 'dark' : 'light'} style={[styles.topFloatingMenu, { borderColor: colors.separator, backgroundColor: isDark ? 'rgba(28,28,30,0.82)' : 'rgba(255,255,255,0.88)' }]}>
+            <BlurView intensity={80} tint={isDark ? 'dark' : 'light'} style={[styles.topFloatingMenu, { borderColor: colors.separator, backgroundColor: colors.blurBg }]}>
               <View style={styles.headerRow}>
                 <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Mon activité</Text>
                 <Pressable

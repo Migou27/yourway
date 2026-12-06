@@ -48,7 +48,7 @@ export default function WeeklyScheduleCard({ schedule, onSaveGenericSchedule, on
     <View style={styles.sectionWrap}>
       <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">PLAGE HORAIRE GÉNÉRIQUE (SEMAINE)</Text>
 
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.separator }]}>
+      <View style={[styles.card, { backgroundColor: colors.card }]}>
         <View style={styles.titleRow}>
           <Ionicons name="time-outline" size={20} color={colors.primary} />
           <Text style={[styles.cardTitle, { color: colors.text }]} accessibilityRole="header">Plage horaire de suivi</Text>
@@ -90,15 +90,15 @@ export default function WeeklyScheduleCard({ schedule, onSaveGenericSchedule, on
           </View>
         </View>
 
-        <Pressable onPress={handleSaveDefault} accessible={true} accessibilityRole="button" accessibilityLabel="Enregistrer la plage horaire" testID="save-schedule-button" style={({ pressed }) => [styles.primaryBtn, { backgroundColor: colors.primary, opacity: pressed ? 0.75 : 1 }]}>
-          <Text style={styles.primaryBtnText}>Enregistrer la plage horaire</Text>
+        <Pressable onPress={handleSaveDefault} accessible={true} accessibilityRole="button" accessibilityLabel="Enregistrer la plage horaire" testID="save-schedule-button" style={({ pressed }) => [styles.primaryBtn, { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+          <Text style={[styles.primaryBtnText, { color: colors.onPrimary || '#FFFFFF' }]}>Enregistrer la plage horaire</Text>
         </Pressable>
         {Boolean(savedBanner) && <Text style={[styles.savedText, { color: colors.success }]} testID="schedule-saved-confirmation">{savedBanner}</Text>}
       </View>
 
       <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">PERSONNALISATION PAR JOUR DE LA SEMAINE</Text>
 
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.separator }]}>
+      <View style={[styles.card, { backgroundColor: colors.card }]}>
         <View style={styles.daysBar}>
           {ORDERED_DAYS.map((dayKey) => {
             const d = daysMap[dayKey] || DEFAULT_WEEKLY_SCHEDULE.days[dayKey];
@@ -106,7 +106,7 @@ export default function WeeklyScheduleCard({ schedule, onSaveGenericSchedule, on
             return (
               <Pressable key={dayKey} onPress={() => { triggerSelectionHaptic(); setSelectedDayKey(dayKey); }} accessible={true} accessibilityRole="button" accessibilityState={{ selected: isSelected }} accessibilityLabel={`Configurer ${d.label}`} style={[styles.dayPill, { backgroundColor: isSelected ? colors.primary : colors.background, borderColor: d.enabled ? colors.primary : colors.separator }]}>
                 <Text style={[styles.dayPillText, { color: isSelected ? '#FFFFFF' : d.enabled ? colors.text : colors.textMuted }]}>{d.short}</Text>
-                <View style={[styles.dayDot, { backgroundColor: d.enabled ? colors.success : colors.textMuted }]} />
+                <View style={[styles.dayDot, { backgroundColor: d.enabled ? (colors.walk || colors.success) : colors.textMuted }]} />
               </Pressable>
             );
           })}
@@ -157,8 +157,8 @@ export default function WeeklyScheduleCard({ schedule, onSaveGenericSchedule, on
 
 const styles = StyleSheet.create({
   sectionWrap: { marginBottom: 8 },
-  sectionHeader: { fontSize: 13, fontWeight: '500', letterSpacing: 0.4, marginBottom: 8, marginLeft: 4 },
-  card: { borderRadius: 16, borderCurve: 'continuous', padding: 16, borderWidth: StyleSheet.hairlineWidth, marginBottom: 18 },
+  sectionHeader: { fontSize: 12, fontWeight: '600', letterSpacing: 0.6, marginBottom: 8, marginLeft: 4 },
+  card: { borderRadius: 18, borderCurve: 'continuous', padding: 16, marginBottom: 20 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   cardTitle: { fontSize: 17, fontWeight: '600', letterSpacing: -0.3 },
   inputsRow: { flexDirection: 'row', gap: 12, marginBottom: 12 },

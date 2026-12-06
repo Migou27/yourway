@@ -1,70 +1,7 @@
-/**
- * Palettes de couleurs iOS Human Interface Guidelines (Clair & Sombre)
- * calibrées WCAG 2.1 AA (contraste >= 4.5:1 sur tous les textes et bannières).
- */
+import { getActivePalette, ACTIVE_PALETTE_KEY, PALETTES } from './palettes';
 
-export const lightColors = {
-  mode: 'light',
-  background: '#F2F2F7',
-  surface: '#FFFFFF',
-  surfaceSecondary: '#E5E5EA',
-  card: '#FFFFFF',
-  text: '#1C1C1E',
-  textSecondary: '#58585C',
-  textMuted: '#636366',
-  primary: '#0066D6',
-  primaryLight: '#E5F1FF',
-  success: '#248A3D',
-  successText: '#1A7F37',
-  successLight: '#E8F8ED',
-  warning: '#B25000',
-  warningBannerBg: '#B25000',
-  warningBannerText: '#FFFFFF',
-  warningLight: '#FFF4E5',
-  danger: '#D70015',
-  dangerLight: '#FFEBEA',
-  border: '#C6C6C8',
-  separator: '#E5E5EA',
-  tabBar: '#FFFFFF',
-  tabBarInactive: '#636366',
-  mapPolyline: '#007AFF',
-  mapPolylineDashed: 'rgba(0, 122, 255, 0.52)',
-  mapPolylineGhost: 'rgba(0, 122, 255, 0.20)',
-  mapPolylineGhostDashed: 'rgba(0, 122, 255, 0.15)',
-  exclusionFill: 'rgba(255, 59, 48, 0.18)',
-  exclusionStroke: '#D70015',
-  statusBarStyle: 'dark',
-};
+const active = getActivePalette(ACTIVE_PALETTE_KEY);
 
-export const darkColors = {
-  mode: 'dark',
-  background: '#000000',
-  surface: '#1C1C1E',
-  surfaceSecondary: '#2C2C2E',
-  card: '#1C1C1E',
-  text: '#FFFFFF',
-  textSecondary: '#EBEBF5',
-  textMuted: '#98989D',
-  primary: '#0A84FF',
-  primaryLight: '#132942',
-  success: '#30D158',
-  successText: '#30D158',
-  successLight: '#12301B',
-  warning: '#FF9F0A',
-  warningBannerBg: '#FF9F0A',
-  warningBannerText: '#1C1C1E',
-  warningLight: '#33240A',
-  danger: '#FF453A',
-  dangerLight: '#361514',
-  border: '#38383A',
-  separator: '#2C2C2E',
-  tabBar: '#1C1C1E',
-  tabBarInactive: '#98989D',
-  mapPolyline: '#0A84FF',
-  mapPolylineDashed: 'rgba(10, 132, 255, 0.55)',
-  mapPolylineGhost: 'rgba(10, 132, 255, 0.24)',
-  mapPolylineGhostDashed: 'rgba(10, 132, 255, 0.16)',
-  exclusionFill: 'rgba(255, 69, 58, 0.25)',
-  exclusionStroke: '#FF453A',
-  statusBarStyle: 'light',
-};
+export const lightColors = active.light;
+export const darkColors = active.dark;
+export { ACTIVE_PALETTE_KEY, PALETTES, getActivePalette };

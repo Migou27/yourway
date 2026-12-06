@@ -1,0 +1,126 @@
+/**
+ * Variable globale unique de palette (équivalent variable CSS racine).
+ * Changer uniquement cette valeur pour basculer toute l'application :
+ * - 'topo'    : Palette 1 — Topo Cobalt & Émeraude (Apple Plans × Hero's Path)
+ * - 'terrain' : Palette 2 — Carnet de Terrain (Forêt & Cuivre)
+ * - 'oled'    : Palette 3 — Instrument OLED (Cyan & Signal)
+ */
+export const ACTIVE_PALETTE_KEY = 'topo';
+
+export const PALETTES = {
+  topo: {
+    name: 'Topo Cobalt & Émeraude',
+    light: {
+      mode: 'light',
+      background: '#F4F5F7', surface: '#FFFFFF', surfaceSecondary: '#E8EAEE', card: '#FFFFFF',
+      text: '#14171F', textSecondary: '#525866', textMuted: '#606776',
+      primary: '#0057D9', primaryLight: '#E6F0FF', onPrimary: '#FFFFFF',
+      walk: '#0E7C5B', walkLight: '#E3F6EF',
+      success: '#1A7F37', successText: '#146C2E', successLight: '#E6F7EC',
+      warning: '#B25000', warningBannerBg: '#B25000', warningBannerText: '#FFFFFF', warningLight: '#FFF3E4',
+      danger: '#C81E1E', dangerLight: '#FEECEC',
+      border: '#D0D5DD', separator: '#E4E7EC',
+      tabBar: '#FFFFFF', tabBarInactive: '#606776',
+      blurBg: 'rgba(255, 255, 255, 0.86)',
+      mapPolyline: '#0057D9', mapPolylineHalo: 'rgba(0, 87, 217, 0.22)',
+      mapPolylineDashed: 'rgba(0, 87, 217, 0.50)', mapPolylineGhost: 'rgba(0, 87, 217, 0.18)', mapPolylineGhostDashed: 'rgba(0, 87, 217, 0.14)',
+      exclusionFill: 'rgba(200, 30, 30, 0.16)', exclusionStroke: '#C81E1E',
+      statusBarStyle: 'dark',
+    },
+    dark: {
+      mode: 'dark',
+      background: '#000000', surface: '#14161A', surfaceSecondary: '#23262D', card: '#14161A',
+      text: '#F7F9FC', textSecondary: '#C8CFD9', textMuted: '#9199A6',
+      primary: '#2F8CFF', primaryLight: '#102A4C', onPrimary: '#06152B',
+      walk: '#2ED598', walkLight: '#0E2E24',
+      success: '#30D158', successText: '#30D158', successLight: '#102D1A',
+      warning: '#FF9F0A', warningBannerBg: '#FF9F0A', warningBannerText: '#14171F', warningLight: '#332208',
+      danger: '#FF5A52', dangerLight: '#3A1514',
+      border: '#2E323B', separator: '#252830',
+      tabBar: '#14161A', tabBarInactive: '#9199A6',
+      blurBg: 'rgba(20, 22, 26, 0.82)',
+      mapPolyline: '#2F8CFF', mapPolylineHalo: 'rgba(47, 140, 255, 0.28)',
+      mapPolylineDashed: 'rgba(47, 140, 255, 0.56)', mapPolylineGhost: 'rgba(47, 140, 255, 0.24)', mapPolylineGhostDashed: 'rgba(47, 140, 255, 0.16)',
+      exclusionFill: 'rgba(255, 90, 82, 0.24)', exclusionStroke: '#FF5A52',
+      statusBarStyle: 'light',
+    },
+  },
+  terrain: {
+    name: 'Carnet de Terrain (Forêt & Cuivre)',
+    light: {
+      mode: 'light',
+      background: '#F6F4EF', surface: '#FFFFFF', surfaceSecondary: '#EAE6DC', card: '#FFFFFF',
+      text: '#1C1D1A', textSecondary: '#55574E', textMuted: '#65675D',
+      primary: '#166534', primaryLight: '#E4F3EA', onPrimary: '#FFFFFF',
+      walk: '#B45309', walkLight: '#FDF1E4',
+      success: '#166534', successText: '#14532D', successLight: '#E4F3EA',
+      warning: '#9A3412', warningBannerBg: '#9A3412', warningBannerText: '#FFFFFF', warningLight: '#FFEDD5',
+      danger: '#B91C1C', dangerLight: '#FEE2E2',
+      border: '#D6D1C4', separator: '#E5E0D5',
+      tabBar: '#FFFFFF', tabBarInactive: '#65675D',
+      blurBg: 'rgba(255, 254, 251, 0.88)',
+      mapPolyline: '#166534', mapPolylineHalo: 'rgba(22, 101, 52, 0.22)',
+      mapPolylineDashed: 'rgba(22, 101, 52, 0.52)', mapPolylineGhost: 'rgba(22, 101, 52, 0.18)', mapPolylineGhostDashed: 'rgba(22, 101, 52, 0.14)',
+      exclusionFill: 'rgba(185, 28, 28, 0.16)', exclusionStroke: '#B91C1C',
+      statusBarStyle: 'dark',
+    },
+    dark: {
+      mode: 'dark',
+      background: '#0C0E0D', surface: '#171A18', surfaceSecondary: '#262B28', card: '#171A18',
+      text: '#F5F6F2', textSecondary: '#CDD1C8', textMuted: '#969C91',
+      primary: '#34D399', primaryLight: '#103124', onPrimary: '#062016',
+      walk: '#FB923C', walkLight: '#361E0D',
+      success: '#34D399', successText: '#34D399', successLight: '#103124',
+      warning: '#FBBF24', warningBannerBg: '#FBBF24', warningBannerText: '#1C1D1A', warningLight: '#332708',
+      danger: '#F87171', dangerLight: '#3B1616',
+      border: '#303632', separator: '#252A27',
+      tabBar: '#171A18', tabBarInactive: '#969C91',
+      blurBg: 'rgba(23, 26, 24, 0.84)',
+      mapPolyline: '#34D399', mapPolylineHalo: 'rgba(52, 211, 153, 0.28)',
+      mapPolylineDashed: 'rgba(52, 211, 153, 0.55)', mapPolylineGhost: 'rgba(52, 211, 153, 0.24)', mapPolylineGhostDashed: 'rgba(52, 211, 153, 0.16)',
+      exclusionFill: 'rgba(248, 113, 113, 0.24)', exclusionStroke: '#F87171',
+      statusBarStyle: 'light',
+    },
+  },
+  oled: {
+    name: 'Instrument OLED (Cyan & Signal)',
+    light: {
+      mode: 'light',
+      background: '#F3F5F8', surface: '#FFFFFF', surfaceSecondary: '#E4E8F0', card: '#FFFFFF',
+      text: '#0F172A', textSecondary: '#475569', textMuted: '#5B677B',
+      primary: '#0369A1', primaryLight: '#E0F2FE', onPrimary: '#FFFFFF',
+      walk: '#C2410C', walkLight: '#FFEDD5',
+      success: '#047857', successText: '#065F46', successLight: '#D1FAE5',
+      warning: '#A16207', warningBannerBg: '#A16207', warningBannerText: '#FFFFFF', warningLight: '#FEF3C7',
+      danger: '#DC2626', dangerLight: '#FEE2E2',
+      border: '#CBD5E1', separator: '#E2E8F0',
+      tabBar: '#FFFFFF', tabBarInactive: '#5B677B',
+      blurBg: 'rgba(255, 255, 255, 0.88)',
+      mapPolyline: '#0369A1', mapPolylineHalo: 'rgba(3, 105, 161, 0.22)',
+      mapPolylineDashed: 'rgba(3, 105, 161, 0.52)', mapPolylineGhost: 'rgba(3, 105, 161, 0.18)', mapPolylineGhostDashed: 'rgba(3, 105, 161, 0.14)',
+      exclusionFill: 'rgba(220, 38, 38, 0.16)', exclusionStroke: '#DC2626',
+      statusBarStyle: 'dark',
+    },
+    dark: {
+      mode: 'dark',
+      background: '#000000', surface: '#12151C', surfaceSecondary: '#202634', card: '#12151C',
+      text: '#F8FAFC', textSecondary: '#CBD5E1', textMuted: '#94A3B8',
+      primary: '#38BDF8', primaryLight: '#0C2D42', onPrimary: '#082032',
+      walk: '#FF6B2C', walkLight: '#3A190B',
+      success: '#34D399', successText: '#34D399', successLight: '#0D2F23',
+      warning: '#FACC15', warningBannerBg: '#FACC15', warningBannerText: '#0F172A', warningLight: '#352B07',
+      danger: '#FF4D4F', dangerLight: '#3B1415',
+      border: '#2A3142', separator: '#1E2432',
+      tabBar: '#12151C', tabBarInactive: '#94A3B8',
+      blurBg: 'rgba(18, 21, 28, 0.84)',
+      mapPolyline: '#38BDF8', mapPolylineHalo: 'rgba(56, 189, 248, 0.28)',
+      mapPolylineDashed: 'rgba(56, 189, 248, 0.56)', mapPolylineGhost: 'rgba(56, 189, 248, 0.24)', mapPolylineGhostDashed: 'rgba(56, 189, 248, 0.16)',
+      exclusionFill: 'rgba(255, 77, 79, 0.24)', exclusionStroke: '#FF4D4F',
+      statusBarStyle: 'light',
+    },
+  },
+};
+
+export function getActivePalette(paletteKey = ACTIVE_PALETTE_KEY) {
+  return PALETTES[paletteKey] || PALETTES.topo;
+}

@@ -37,7 +37,7 @@ export default function FavoriteTransitManager({
   };
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.separator }]}>
+    <View style={[styles.card, { backgroundColor: colors.card }]}>
       <View style={styles.headerRow}>
         <View style={styles.titleWrap}>
           <View style={[styles.iconBox, { backgroundColor: colors.primaryLight }]}>
@@ -66,8 +66,8 @@ export default function FavoriteTransitManager({
             { backgroundColor: isLimitReached ? colors.surfaceSecondary : colors.primary, opacity: pressed ? 0.8 : 1 },
           ]}
         >
-          <Ionicons name={isLimitReached ? 'lock-closed' : 'add'} size={16} color={isLimitReached ? colors.primary : '#FFFFFF'} />
-          <Text style={[styles.addBtnText, { color: isLimitReached ? colors.primary : '#FFFFFF' }]}>Ajouter</Text>
+          <Ionicons name={isLimitReached ? 'lock-closed' : 'add'} size={16} color={isLimitReached ? colors.primary : (colors.onPrimary || '#FFFFFF')} />
+          <Text style={[styles.addBtnText, { color: isLimitReached ? colors.primary : (colors.onPrimary || '#FFFFFF') }]}>Ajouter</Text>
         </Pressable>
       </View>
 
@@ -132,7 +132,7 @@ export default function FavoriteTransitManager({
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 20, borderCurve: 'continuous', padding: 16, borderWidth: StyleSheet.hairlineWidth, marginBottom: 16 },
+  card: { borderRadius: 18, borderCurve: 'continuous', padding: 16, marginBottom: 16 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 },
   titleWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   iconBox: { width: 40, height: 40, borderRadius: 12, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },

@@ -69,7 +69,7 @@ export default function CloudAccountSection({
         <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">
           COMPTE CLOUD CHIFFRÉ (E2EE)
         </Text>
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.separator }]}>
+        <View style={[styles.card, { backgroundColor: colors.card }]}>
           <View style={styles.topRow}>
             <View style={[styles.iconBadge, { backgroundColor: colors.primaryLight }]}>
               <Ionicons name="lock-closed-outline" size={22} color={colors.primary} />
@@ -86,10 +86,10 @@ export default function CloudAccountSection({
               onPress={() => { triggerSelectionHaptic(); onNavigateRegister(); }}
               accessible={true} accessibilityRole="button" accessibilityLabel="Créer un compte Cloud chiffré"
               testID="settings-register-button"
-              style={({ pressed }) => [styles.primaryBtn, { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1 }]}
+              style={({ pressed }) => [styles.primaryBtn, { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
             >
-              <Ionicons name="cloud-upload-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.primaryBtnText}>Créer un compte Cloud</Text>
+              <Ionicons name="cloud-upload-outline" size={18} color={colors.onPrimary || '#FFFFFF'} />
+              <Text style={[styles.primaryBtnText, { color: colors.onPrimary || '#FFFFFF' }]}>Créer un compte Cloud</Text>
             </Pressable>
             <View style={styles.secondaryRow}>
               <Pressable
@@ -120,10 +120,10 @@ export default function CloudAccountSection({
       <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">
         COFFRE-FORT CLOUD CHIFFRÉ (E2EE)
       </Text>
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.separator }]}>
+      <View style={[styles.card, { backgroundColor: colors.card }]}>
         <View style={styles.profileRow}>
           <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-            <Text style={styles.avatarText}>{(user?.fullName || 'Y')[0].toUpperCase()}</Text>
+            <Text style={[styles.avatarText, { color: colors.onPrimary || '#FFFFFF' }]}>{(user?.fullName || 'Y')[0].toUpperCase()}</Text>
           </View>
           <View style={styles.infoCol}>
             <Text style={[styles.title, { color: colors.text }]}>{user?.fullName || 'Utilisateur YourWay'}</Text>
@@ -132,8 +132,8 @@ export default function CloudAccountSection({
               {syncMeta.pendingCount > 0 ? `${syncMeta.pendingCount} en file · ` : ''}Chiffrement E2EE actif · Vue Mois & Export GPX débloqués
             </Text>
           </View>
-          <View style={[styles.badge, { backgroundColor: colors.successLight }]}>
-            <Text style={[styles.badgeText, { color: colors.successText || colors.success }]}>{user?.isDemo ? 'DÉMO' : 'E2EE'}</Text>
+          <View style={[styles.badge, { backgroundColor: colors.walkLight || colors.successLight }]}>
+            <Text style={[styles.badgeText, { color: colors.walk || colors.successText }]}>{user?.isDemo ? 'DÉMO' : 'E2EE'}</Text>
           </View>
         </View>
 
@@ -172,9 +172,9 @@ export default function CloudAccountSection({
 }
 
 const styles = StyleSheet.create({
-  sectionWrap: { marginBottom: 16 },
-  sectionHeader: { fontSize: 13, fontWeight: '500', letterSpacing: 0.4, marginBottom: 8, marginLeft: 4 },
-  card: { borderRadius: 16, borderCurve: 'continuous', padding: 16, borderWidth: StyleSheet.hairlineWidth },
+  sectionWrap: { marginBottom: 22 },
+  sectionHeader: { fontSize: 12, fontWeight: '600', letterSpacing: 0.6, marginBottom: 8, marginLeft: 4 },
+  card: { borderRadius: 18, borderCurve: 'continuous', padding: 16 },
   topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconBadge: { width: 44, height: 44, borderRadius: 12, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
