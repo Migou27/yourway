@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../src/context/ThemeContext';
+import AppBrandMark from '../src/components/AppBrandMark';
 import { useTracking } from '../src/context/TrackingContext';
 import PermissionStepCard from '../src/components/PermissionStepCard';
 import { startBackgroundLocationTracking, checkLocationPermissionsStatus } from '../src/services/locationTask';
@@ -55,9 +56,7 @@ export default function OnboardingScreen() {
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.heroHeader}>
-          <View style={[styles.brandIconWrap, { backgroundColor: colors.primary }]}>
-            <Ionicons name="footsteps-outline" size={30} color="#FFFFFF" />
-          </View>
+          <View style={styles.brandWrap}><AppBrandMark size={58} /></View>
           <Text style={[styles.largeTitle, { color: colors.text }]} accessibilityRole="header">Autorisations YourWay</Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
             Retracez vos déplacements jour par jour et heure par heure, uniquement sur vos plages horaires autorisées.
@@ -110,7 +109,7 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   scrollContent: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 32 },
   heroHeader: { marginBottom: 18 },
-  brandIconWrap: { width: 58, height: 58, borderRadius: 16, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
+  brandWrap: { marginBottom: 14 },
   largeTitle: { fontSize: 30, fontWeight: '700', letterSpacing: -0.4 },
   subtitle: { fontSize: 15, lineHeight: 22, marginTop: 6 },
   privacyBanner: { borderRadius: 16, borderCurve: 'continuous', padding: 14, borderWidth: StyleSheet.hairlineWidth, gap: 10, marginBottom: 20 },

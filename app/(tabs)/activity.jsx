@@ -5,6 +5,7 @@ import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import ScreenStateWrapper from '../../src/components/ScreenStateWrapper';
+import SegmentedControl from '../../src/components/SegmentedControl';
 import ActivityMapCard from '../../src/components/ActivityMapCard';
 import HeroPathScrubber from '../../src/components/HeroPathScrubber';
 import { useTheme } from '../../src/context/ThemeContext';
@@ -117,27 +118,17 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
                 </Pressable>
               </View>
 
-              <View style={[styles.segmentedControl, { backgroundColor: colors.surfaceSecondary }]} accessible={true} accessibilityRole="tablist" accessibilityLabel="Sélecteur de période Jour, Semaine ou Mois">
-                {PERIOD_OPTIONS.map((option) => {
-                  const isSelected = selectedPeriod === option.key;
-                  const locked = option.cloudOnly && !isAuthenticated;
-                  return (
-                    <Pressable
-                      key={option.key}
-                      onPress={() => handleSelectPeriod(option)}
-                      accessible={true} accessibilityRole="button" accessibilityState={{ selected: isSelected }}
-                      accessibilityLabel={locked ? `${option.label}, nécessite un compte Cloud` : `Afficher l'activité par ${option.label}`}
-                      testID={`period-selector-${option.key}`}
-                      style={[styles.segmentButton, isSelected && { backgroundColor: colors.card }]}
-                    >
-                      {locked && <Ionicons name="lock-closed" size={11} color={colors.textMuted} />}
-                      <Text style={[styles.segmentText, { color: isSelected ? colors.primary : colors.textSecondary, fontWeight: isSelected ? '700' : '500' }]}>
-                        {option.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+              <SegmentedControl
+                selectedKey={selectedPeriod}
+                onSelect={handleSelectPeriod}
+                accessibilityLabel="Sélecteur de période Jour, Semaine ou Mois"
+                options={PERIOD_OPTIONS.map((o) => ({
+                  ...o,
+                  locked: o.cloudOnly && !isAuthenticated,
+                  testID: `period-selector-${o.key}`,
+                  accessibilityLabel: o.cloudOnly && !isAuthenticated ? `${o.label}, nécessite un compte` : `Afficher l'activité par ${o.label}`,
+                }))}
+              />
 
               {selectedPeriod === 'day' && availableDates.length > 1 && (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.daysRow}>

@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import CloudAccountSection from '../../src/components/CloudAccountSection';
+import SegmentedControl from '../../src/components/SegmentedControl';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useAuth } from '../../src/context/AuthContext';
 import { useTracking } from '../../src/context/TrackingContext';
@@ -73,26 +74,16 @@ export default function SettingsScreen() {
               </View>
               <Text style={[styles.rowTitle, { color: colors.text }]}>Thème de l’interface</Text>
             </View>
-            <View
-              style={[styles.themeSegmented, { backgroundColor: colors.surfaceSecondary }]}
-              accessible={true} accessibilityRole="tablist" accessibilityLabel="Choisir le thème Système, Clair ou Sombre"
-            >
-              {THEME_OPTIONS.map((opt) => {
-                const selected = themeMode === opt.key;
-                return (
-                  <Pressable
-                    key={opt.key}
-                    onPress={() => { triggerSelectionHaptic(); setThemeMode(opt.key); }}
-                    accessible={true} accessibilityRole="button" accessibilityState={{ selected }}
-                    accessibilityLabel={`Thème ${opt.label}`} testID={`theme-option-${opt.key}`}
-                    style={[styles.themePill, selected && { backgroundColor: colors.card }]}
-                  >
-                    <Ionicons name={opt.icon} size={15} color={selected ? colors.primary : colors.textSecondary} />
-                    <Text style={[styles.themePillText, { color: selected ? colors.primary : colors.textSecondary }]}>{opt.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <SegmentedControl
+              selectedKey={themeMode}
+              onSelect={(opt) => setThemeMode(opt.key)}
+              accessibilityLabel="Choisir le thème Système, Clair ou Sombre"
+              options={THEME_OPTIONS.map((o) => ({
+                ...o,
+                testID: `theme-option-${o.key}`,
+                accessibilityLabel: `Thème ${o.label}`,
+              }))}
+            />
           </View>
         </View>
 

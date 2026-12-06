@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/context/ThemeContext';
@@ -16,8 +17,10 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.tabBarInactive,
         tabBarStyle: {
           backgroundColor: colors.tabBar,
-          borderTopColor: colors.border,
+          borderTopColor: colors.separator,
+          borderTopWidth: StyleSheet.hairlineWidth,
         },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >
       <Tabs.Screen
@@ -25,8 +28,8 @@ export default function TabsLayout() {
         options={{
           title: t('tabs.home'),
           tabBarAccessibilityLabel: 'Onglet Accueil',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="navigate-circle-outline" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? 'navigate-circle' : 'navigate-circle-outline'} size={size} color={color} />
           ),
         }}
       />
@@ -35,8 +38,8 @@ export default function TabsLayout() {
         options={{
           title: t('tabs.activity'),
           tabBarAccessibilityLabel: 'Onglet Mon activité',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="analytics-outline" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? 'map' : 'map-outline'} size={size} color={color} />
           ),
         }}
       />
@@ -44,9 +47,9 @@ export default function TabsLayout() {
         name="rules"
         options={{
           title: t('tabs.rules'),
-          tabBarAccessibilityLabel: 'Onglet Zones et Horaires',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="shield-checkmark-outline" size={size} color={color} />
+          tabBarAccessibilityLabel: 'Onglet Mes règles',
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? 'shield-checkmark' : 'shield-checkmark-outline'} size={size} color={color} />
           ),
         }}
       />
@@ -55,8 +58,8 @@ export default function TabsLayout() {
         options={{
           title: t('tabs.settings'),
           tabBarAccessibilityLabel: 'Onglet Paramètres',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings-outline" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? 'settings' : 'settings-outline'} size={size} color={color} />
           ),
         }}
       />

@@ -5,7 +5,7 @@ const translations = {
     tabs: {
       home: 'Accueil',
       activity: 'Mon activité',
-      rules: 'Zones & Horaires',
+      rules: 'Règles',
       settings: 'Paramètres',
     },
     status: {

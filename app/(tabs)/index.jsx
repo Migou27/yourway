@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import ScreenStateWrapper from '../../src/components/ScreenStateWrapper';
+import AppBrandMark from '../../src/components/AppBrandMark';
 import HomeMiniMapCard from '../../src/components/HomeMiniMapCard';
 import HomeConfigSummary from '../../src/components/HomeConfigSummary';
 import { useTheme } from '../../src/context/ThemeContext';
@@ -47,7 +48,10 @@ export default function HomeScreen({ isLoading: propLoading, isError: propError,
       >
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           <View style={styles.headerRow}>
-            <Text style={[styles.largeTitle, { color: colors.text }]} accessibilityRole="header">YourWay</Text>
+            <View style={styles.brandRow}>
+              <AppBrandMark size={34} />
+              <Text style={[styles.largeTitle, { color: colors.text }]} accessibilityRole="header">YourWay</Text>
+            </View>
 
             <Pressable
               onPress={() => { triggerLightHaptic(); toggleBackgroundTracking(); }}
@@ -128,7 +132,8 @@ const styles = StyleSheet.create({
   flexOne: { flex: 1 },
   scrollContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.xs },
-  largeTitle: { ...typography.largeTitle },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  largeTitle: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6 },
   trackingToggleBtn: { minHeight: 44, paddingHorizontal: 14, borderRadius: radius.pill, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 6 },
   trackingToggleText: { fontSize: 14, fontWeight: '600' },
   metricsCard: { borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden' },

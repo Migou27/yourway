@@ -16,8 +16,8 @@ appId: com.miguelfenerol.yourway
 - tapOn: "Semaine"
 - tapOn: "Jour"
 
-# 3. Navigation vers l'onglet 3 : Zones & Horaires
-- tapOn: "Zones & Horaires"
+# 3. Navigation vers l'onglet 3 : Règles
+- tapOn: "Règles"
 - assertVisible: "Plage horaire de suivi"
 
 # 4. Navigation vers l'onglet 4 : Paramètres, Thème 3 états & Compte Cloud

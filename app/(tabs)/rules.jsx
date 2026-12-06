@@ -1,17 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
+import { Text, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import ScreenStateWrapper from '../../src/components/ScreenStateWrapper';
+import SegmentedControl from '../../src/components/SegmentedControl';
 import WeeklyScheduleCard from '../../src/components/WeeklyScheduleCard';
 import ExclusionZoneManager from '../../src/components/ExclusionZoneManager';
 import FavoriteTransitManager from '../../src/components/FavoriteTransitManager';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useAuth } from '../../src/context/AuthContext';
 import { useExclusionZones } from '../../src/hooks/useExclusionZones';
-import { spacing, radius, typography } from '../../src/theme/tokens';
-import { triggerSelectionHaptic } from '../../src/utils/haptics';
+import { spacing, typography } from '../../src/theme/tokens';
 
 const RULE_TABS = [
   { key: 'hours', label: 'Horaires', icon: 'time-outline' },
@@ -77,30 +76,20 @@ export default function RulesScreen({
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           <Text style={[styles.largeTitle, { color: colors.text }]} accessibilityRole="header">Mes règles</Text>
 
-          <View
-            style={[styles.segmentedBar, { backgroundColor: colors.surfaceSecondary }]}
-            accessible={true} accessibilityRole="tablist" accessibilityLabel="Catégories de règles : Horaires, Zones privées ou Transports"
-          >
-            {RULE_TABS.map((tab) => {
-              const selected = activeTab === tab.key;
+          <SegmentedControl
+            selectedKey={activeTab}
+            onSelect={(opt) => setActiveTab(opt.key)}
+            accessibilityLabel="Catégories de règles : Horaires, Zones privées ou Transports"
+            options={RULE_TABS.map((tab) => {
               const count = tabCount[tab.key];
-              return (
-                <Pressable
-                  key={tab.key}
-                  onPress={() => { triggerSelectionHaptic(); setActiveTab(tab.key); }}
-                  accessible={true} accessibilityRole="button" accessibilityState={{ selected }}
-                  accessibilityLabel={`Onglet ${tab.label}${count ? `, ${count} enregistré` : ''}`}
-                  testID={`rules-tab-${tab.key}`}
-                  style={[styles.segBtn, selected && { backgroundColor: colors.card }]}
-                >
-                  <Ionicons name={tab.icon} size={15} color={selected ? colors.primary : colors.textSecondary} />
-                  <Text style={[styles.segLabel, { color: selected ? colors.primary : colors.textSecondary }]} numberOfLines={1}>
-                    {tab.label}{count > 0 ? ` (${count})` : ''}
-                  </Text>
-                </Pressable>
-              );
+              return {
+                ...tab,
+                label: `${tab.label}${count > 0 ? ` (${count})` : ''}`,
+                testID: `rules-tab-${tab.key}`,
+                accessibilityLabel: `Onglet ${tab.label}${count ? `, ${count} enregistré` : ''}`,
+              };
             })}
-          </View>
+          />
 
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{tabHint}</Text>
 
@@ -141,8 +130,5 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   scrollContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl },
   largeTitle: { ...typography.largeTitle, marginBottom: spacing.md },
-  segmentedBar: { flexDirection: 'row', borderRadius: radius.md, borderCurve: 'continuous', padding: 3, gap: 3, marginBottom: spacing.md },
-  segBtn: { flex: 1, minHeight: 44, borderRadius: radius.sm, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 6 },
-  segLabel: { fontSize: 13, fontWeight: '600', ...typography.tabular },
-  subtitle: { fontSize: 14, lineHeight: 20, marginBottom: spacing.lg },
+  subtitle: { fontSize: 14, lineHeight: 20, marginTop: spacing.md, marginBottom: spacing.lg },
 });

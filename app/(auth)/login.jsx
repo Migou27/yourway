@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/context/ThemeContext';
+import AppBrandMark from '../../src/components/AppBrandMark';
 import { useAuth } from '../../src/context/AuthContext';
 import { useTracking } from '../../src/context/TrackingContext';
 import { triggerLightHaptic, triggerSuccessHaptic } from '../../src/utils/haptics';
@@ -55,9 +56,7 @@ export default function LoginScreen() {
           </Pressable>
 
           <View style={styles.headerSection}>
-            <View style={[styles.logoBadge, { backgroundColor: colors.primary }]}>
-              <Ionicons name="lock-closed" size={28} color="#FFFFFF" />
-            </View>
+            <View style={styles.brandWrap}><AppBrandMark size={62} /></View>
             <Text style={[styles.appTitle, { color: colors.text }]} accessibilityRole="header">Connexion</Text>
             <Text style={[styles.appSubtitle, { color: colors.textSecondary }]}>
               Retrouvez vos parcours sauvegardés, votre historique mensuel et vos lignes habituelles.
@@ -157,7 +156,7 @@ const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1, paddingHorizontal: 20, paddingVertical: 16 },
   closeBtn: { minWidth: 44, minHeight: 44, alignSelf: 'flex-end', justifyContent: 'center', alignItems: 'center' },
   headerSection: { alignItems: 'center', marginBottom: 22 },
-  logoBadge: { width: 62, height: 62, borderRadius: 18, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
+  brandWrap: { marginBottom: 14 },
   appTitle: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
   appSubtitle: { fontSize: 14, textAlign: 'center', marginTop: 6, paddingHorizontal: 14, lineHeight: 20 },
   card: { borderRadius: 18, borderCurve: 'continuous', padding: 18, borderWidth: StyleSheet.hairlineWidth },

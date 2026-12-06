@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/context/ThemeContext';
+import AppBrandMark from '../../src/components/AppBrandMark';
 import { useAuth } from '../../src/context/AuthContext';
 import { triggerLightHaptic, triggerSuccessHaptic } from '../../src/utils/haptics';
 
@@ -53,6 +54,7 @@ export default function RegisterScreen() {
             <Text style={[styles.backText, { color: colors.primary }]}>Retour</Text>
           </Pressable>
 
+          <View style={styles.brandWrap}><AppBrandMark size={48} /></View>
           <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Créer un compte</Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
             Vos déplacements sont chiffrés sur votre iPhone avant toute sauvegarde : vous seul pouvez les consulter.
@@ -138,6 +140,7 @@ const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1, paddingHorizontal: 20, paddingVertical: 16 },
   backButton: { minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginBottom: 10 },
   backText: { fontSize: 16, fontWeight: '600', marginLeft: 4 },
+  brandWrap: { marginBottom: 12 },
   title: { fontSize: 28, fontWeight: '800', marginBottom: 6, letterSpacing: -0.4 },
   subtitle: { fontSize: 14, lineHeight: 20, marginBottom: 20 },
   card: { borderRadius: 18, borderCurve: 'continuous', padding: 18, borderWidth: StyleSheet.hairlineWidth },
