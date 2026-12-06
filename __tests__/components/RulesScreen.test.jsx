@@ -36,7 +36,9 @@ describe('Test de Composant 2 — RulesScreen.jsx (Plage horaire & Zones de non-
     });
     expect(getByText('Plage horaire active : 09:00 - 19:30')).toBeTruthy();
 
-    // 2. Ajout d'une nouvelle zone de non-suivi
+    // 2. Passage sur l'onglet Zones puis ajout d'une nouvelle zone de non-suivi
+    fireEvent.press(getByTestId('rules-tab-zones'));
+    fireEvent.press(getByTestId('toggle-quick-zone-form'));
     const zoneNameInput = getByTestId('zone-name-input');
     const zoneRadiusInput = getByTestId('zone-radius-input');
     const addZoneBtn = getByTestId('add-zone-button');

@@ -112,7 +112,7 @@ export default function HomeMiniMapCard({
           <View style={[styles.replayIconBox, { backgroundColor: colors.primaryLight }]}>
             <Ionicons name="footsteps-outline" size={17} color={colors.primary} />
           </View>
-          <Text style={[styles.replayTitle, { color: colors.text }]}>Ouvrir le Mode Empreintes</Text>
+          <Text style={[styles.replayTitle, { color: colors.text }]}>Revoir ma journée sur la carte</Text>
         </View>
         <Ionicons name="chevron-forward" size={17} color={colors.textMuted} />
       </Pressable>

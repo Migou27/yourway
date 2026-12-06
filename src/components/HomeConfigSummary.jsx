@@ -12,7 +12,7 @@ export default function HomeConfigSummary({ todaySchedule, activeZonesCount, onN
   return (
     <View style={styles.row}>
       <Pressable
-        onPress={() => { triggerSelectionHaptic(); onNavigateRules(); }}
+        onPress={() => { triggerSelectionHaptic(); onNavigateRules('hours'); }}
         accessible={true} accessibilityRole="button"
         accessibilityLabel={`Modifier la plage horaire du jour ${scheduleValue}`}
         style={({ pressed }) => [
@@ -31,9 +31,9 @@ export default function HomeConfigSummary({ todaySchedule, activeZonesCount, onN
       </Pressable>
 
       <Pressable
-        onPress={() => { triggerSelectionHaptic(); onNavigateRules(); }}
+        onPress={() => { triggerSelectionHaptic(); onNavigateRules('zones'); }}
         accessible={true} accessibilityRole="button"
-        accessibilityLabel={`Gérer les ${activeZonesCount} zones de non-suivi`}
+        accessibilityLabel={`Gérer les ${activeZonesCount} zones privées`}
         style={({ pressed }) => [
           styles.tile,
           { backgroundColor: pressed ? colors.surfaceSecondary : colors.card },
@@ -46,9 +46,9 @@ export default function HomeConfigSummary({ todaySchedule, activeZonesCount, onN
           <Ionicons name="chevron-forward" size={15} color={colors.textMuted} />
         </View>
         <Text style={[styles.tileValue, { color: colors.text }]} numberOfLines={1}>
-          {activeZonesCount} {activeZonesCount > 1 ? 'zones actives' : 'zone active'}
+          {activeZonesCount} {activeZonesCount > 1 ? 'zones privées' : 'zone privée'}
         </Text>
-        <Text style={[styles.tileLabel, { color: colors.textSecondary }]} numberOfLines={1}>Zones de non-suivi</Text>
+        <Text style={[styles.tileLabel, { color: colors.textSecondary }]} numberOfLines={1}>Pause automatique</Text>
       </Pressable>
     </View>
   );

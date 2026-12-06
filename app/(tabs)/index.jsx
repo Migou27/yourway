@@ -115,7 +115,7 @@ export default function HomeScreen({ isLoading: propLoading, isError: propError,
           <HomeConfigSummary
             todaySchedule={todaySchedule}
             activeZonesCount={activeZonesCount}
-            onNavigateRules={() => router.push('/(tabs)/rules')}
+            onNavigateRules={(tab = 'hours') => router.push({ pathname: '/(tabs)/rules', params: { tab } })}
           />
         </ScrollView>
       </ScreenStateWrapper>
