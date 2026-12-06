@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
 import { AppState } from 'react-native';
-import { isWithinWeeklySchedule, isInExclusionZone, getFirstAndLastActivity, getEffectiveDaySchedule } from '../utils/trackingFilters';
+import { isWithinWeeklySchedule, isInExclusionZone, getFirstAndLastActivity, getEffectiveDaySchedule, calculateHaversineDistance } from '../utils/trackingFilters';
 import { sendLocalTrackingNotification } from '../services/notificationService';
 import { startBackgroundLocationTracking, stopBackgroundLocationTracking, initForegroundLocationSession, processIncomingLocations, setForegroundTripListener } from '../services/locationTask';
 import { readNativePedometerToday } from '../services/pedometerService';
@@ -25,6 +25,7 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
   const [screenSimState, setScreenSimState] = useState({ isLoading: false, isError: false, isOffline: false });
 
   const stateRef = useRef({ isTrackingEnabled });
+  const lastUiLocRef = useRef(null);
   useEffect(() => { stateRef.current = { isTrackingEnabled }; }, [isTrackingEnabled]);
 
   useEffect(() => {
@@ -42,12 +43,7 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
         setIsMockDataEnabled(Boolean(loaded.isMockDataEnabled));
         setIsTrackingEnabled(loaded.isTrackingEnabled !== false);
         setNotificationsEnabledState(loaded.notificationsEnabled !== false);
-        if (loaded.schedule) {
-          setSchedule({
-            ...DEFAULT_WEEKLY_SCHEDULE, ...loaded.schedule,
-            days: { ...DEFAULT_WEEKLY_SCHEDULE.days, ...(loaded.schedule.days || {}) },
-          });
-        }
+        if (loaded.schedule) setSchedule({ ...DEFAULT_WEEKLY_SCHEDULE, ...loaded.schedule, days: { ...DEFAULT_WEEKLY_SCHEDULE.days, ...(loaded.schedule.days || {}) } });
         if (Array.isArray(loaded.exclusionZones)) setExclusionZones(loaded.exclusionZones);
         if (Array.isArray(loaded.favoriteRoutes)) setFavoriteRoutes(loaded.favoriteRoutes);
         if (loaded.dailyTripsMap) setDailyTripsMap(loaded.dailyTripsMap);
@@ -57,9 +53,7 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
     };
 
     syncFromStorage();
-    const pedTimer = setInterval(() => {
-      readNativePedometerToday().then((ped) => { if (mounted && ped) setPedometerToday(ped); });
-    }, 8000);
+    const pedTimer = setInterval(() => { readNativePedometerToday().then((ped) => { if (mounted && ped) setPedometerToday(ped); }); }, 8000);
 
     setForegroundTripListener((updatedMap, latestPoint) => {
       if (!mounted) return;
@@ -69,7 +63,11 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
 
     initForegroundLocationSession((coords, rawTimestamp, shouldRecord) => {
       if (!mounted || !coords) return;
-      setCurrentLocation({ latitude: coords.latitude, longitude: coords.longitude });
+      const nextLoc = { latitude: coords.latitude, longitude: coords.longitude };
+      if (!lastUiLocRef.current || calculateHaversineDistance(lastUiLocRef.current, nextLoc) >= 10) {
+        lastUiLocRef.current = nextLoc;
+        setCurrentLocation(nextLoc);
+      }
       if (!shouldRecord || !stateRef.current.isTrackingEnabled) return;
       processIncomingLocations([{ coords, timestamp: rawTimestamp || Date.now() }]);
     }).then((cleanup) => {

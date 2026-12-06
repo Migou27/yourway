@@ -7,6 +7,17 @@ const DR_MIN_GAP_SEC = 12;
 const DR_MAX_GAP_SEC = 900;
 const DR_MIN_DIST_M = 25;
 const DR_MAX_DIST_M = 5000;
+const MIN_DISPLACEMENT_M = 12;
+
+export function isMeaningfulDisplacement(prevPoint, nextPoint) {
+  if (!prevPoint || !nextPoint) return true;
+  const distM = calculateHaversineDistance(prevPoint, nextPoint);
+  const accuracy = typeof nextPoint.accuracy === 'number' && nextPoint.accuracy > 0 ? nextPoint.accuracy : 15;
+  const speed = typeof nextPoint.speed === 'number' && nextPoint.speed >= 0 ? nextPoint.speed : null;
+  const noiseFloor = Math.max(MIN_DISPLACEMENT_M, Math.min(35, accuracy * 0.65));
+  if (speed !== null && speed >= 0.7 && distM >= 10) return true;
+  return distM >= noiseFloor;
+}
 
 const toRad = (deg) => (deg * Math.PI) / 180;
 const toDeg = (rad) => (rad * 180) / Math.PI;
@@ -29,18 +40,10 @@ export function extrapolateCoordinate(origin, distanceMeters, bearingDegrees) {
   const brng = toRad(bearingDegrees || 0);
   const lat1 = toRad(origin.latitude);
   const lon1 = toRad(origin.longitude);
-  const sinLat1 = Math.sin(lat1);
-  const cosLat1 = Math.cos(lat1);
-  const sinAng = Math.sin(angDist);
-  const cosAng = Math.cos(angDist);
-
-  const sinLat2 = sinLat1 * cosAng + cosLat1 * sinAng * Math.cos(brng);
+  const sinLat2 = Math.sin(lat1) * Math.cos(angDist) + Math.cos(lat1) * Math.sin(angDist) * Math.cos(brng);
   const lat2 = Math.asin(Math.max(-1, Math.min(1, sinLat2)));
-  const lon2 = lon1 + Math.atan2(Math.sin(brng) * sinAng * cosLat1, cosAng - sinLat1 * sinLat2);
-  return {
-    latitude: Number(toDeg(lat2).toFixed(6)),
-    longitude: Number((((toDeg(lon2) + 540) % 360) - 180).toFixed(6)),
-  };
+  const lon2 = lon1 + Math.atan2(Math.sin(brng) * Math.sin(angDist) * Math.cos(lat1), Math.cos(angDist) - Math.sin(lat1) * sinLat2);
+  return { latitude: Number(toDeg(lat2).toFixed(6)), longitude: Number((((toDeg(lon2) + 540) % 360) - 180).toFixed(6)) };
 }
 
 export function deriveKinematics(last, prev) {

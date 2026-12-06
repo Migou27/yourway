@@ -8,6 +8,7 @@ import {
   bridgeShortSignalGap,
   buildTrajectorySegments,
   estimateNextDeadReckoningPoint,
+  isMeaningfulDisplacement,
 } from '../../src/utils/deadReckoning';
 import { matchAndApplyTransitRoute } from '../../src/utils/transitMatcher';
 import { FALLBACK_TRANSIT_LINES, buildRouteBetweenStations } from '../../src/services/transitService';
@@ -189,5 +190,10 @@ describe('Tests Unitaires YourWay — trackingFilters.js (Barème Master 2)', ()
 
     // Une mauvaise clé ou une altération en base doit lever une erreur d'intégrité HMAC
     expect(() => decryptPayload(encrypted, keyB)).toThrow(/HMAC/);
+
+    // Filtre anti-immobilité : rejette le bruit GPS statique (< 12m), accepte un vrai déplacement
+    const origin = { latitude: 48.8566, longitude: 2.3522, accuracy: 10 };
+    expect(isMeaningfulDisplacement(origin, { latitude: 48.85663, longitude: 2.35221, accuracy: 12 })).toBe(false);
+    expect(isMeaningfulDisplacement(origin, { latitude: 48.8569, longitude: 2.3522, accuracy: 12 })).toBe(true);
   });
 });

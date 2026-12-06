@@ -184,8 +184,8 @@ export function resetInactivitySyncTimer(dateKey) {
 export async function insertLocationPointFiltered(userId, tripId, point, rules) {
   const evaluation = evaluateLocationPoint(point, rules);
   if (!evaluation.allowed) {
-    if (evaluation.reason === 'excluded_zone') triggerSmartEncryptedSync('entered_exclusion_zone');
-    if (evaluation.reason === 'outside_schedule') triggerSmartEncryptedSync('schedule_ended');
+    if (evaluation.reason === 'in_exclusion_zone') triggerSmartEncryptedSync('entered_exclusion_zone');
+    if (evaluation.reason === 'out_of_schedule') triggerSmartEncryptedSync('schedule_ended');
     return { recorded: false, reason: evaluation.reason };
   }
   return { recorded: true, localOnly: !isCloudSyncEnabled, reason: 'active' };

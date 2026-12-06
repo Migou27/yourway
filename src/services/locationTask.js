@@ -2,7 +2,7 @@ import * as TaskManager from 'expo-task-manager';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { calculateHaversineDistance, evaluateLocationPoint, getFirstAndLastActivity } from '../utils/trackingFilters';
-import { refineOrEstimatePoint, bridgeShortSignalGap, estimateNextDeadReckoningPoint } from '../utils/deadReckoning';
+import { refineOrEstimatePoint, bridgeShortSignalGap, estimateNextDeadReckoningPoint, isMeaningfulDisplacement } from '../utils/deadReckoning';
 import { matchAndApplyTransitRoute } from '../utils/transitMatcher';
 import { STORAGE_KEYS, DEFAULT_WEEKLY_SCHEDULE } from './localStorageService';
 import { triggerSmartEncryptedSync, resetInactivitySyncTimer, checkDailyFixedSyncCheckpoint } from './trackingSync';
@@ -59,17 +59,15 @@ export async function processIncomingLocations(rawLocations = []) {
       if (!refined) continue;
 
       const prevPt = dayPoints.length > 0 ? dayPoints[dayPoints.length - 1] : null;
-      if (prevPt && !refined.isEstimated && Math.abs(new Date(refined.timestamp).getTime() - new Date(prevPt.timestamp).getTime()) / 1000 < 2 && calculateHaversineDistance(prevPt, refined) < 3) continue;
-
       const evalRes = evaluateLocationPoint(refined, rules);
       if (!evalRes.allowed) {
         if (lastSyncTriggerByReason[dateKey] !== evalRes.reason) {
           lastSyncTriggerByReason[dateKey] = evalRes.reason;
+          const isZone = evalRes.reason === 'in_exclusion_zone';
           if (dayPoints.length > 0) {
-            triggerSmartEncryptedSync(evalRes.reason === 'excluded_zone' ? 'entered_exclusion_zone' : 'schedule_ended', dateKey).catch(() => {});
+            triggerSmartEncryptedSync(isZone ? 'entered_exclusion_zone' : 'schedule_ended', dateKey).catch(() => {});
           }
           if (notificationsEnabled) {
-            const isZone = evalRes.reason === 'excluded_zone';
             sendLocalTrackingNotification(
               isZone ? 'Zone de non-suivi détectée' : 'Hors plage horaire',
               isZone ? 'Suivi mis en pause dans cette sphère privée.' : 'Suivi suspendu jusqu’à votre prochaine plage active.',
@@ -80,6 +78,7 @@ export async function processIncomingLocations(rawLocations = []) {
         continue;
       }
       lastSyncTriggerByReason[dateKey] = 'active';
+      if (prevPt && !refined.isEstimated && !isMeaningfulDisplacement(prevPt, refined)) continue;
       if (!refined.isEstimated) {
         const transit = matchAndApplyTransitRoute(dayPoints, refined, favoriteRoutes, rules);
         if (transit.matched && notificationsEnabled) {
