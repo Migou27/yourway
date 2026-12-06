@@ -3,6 +3,7 @@ import { View, Text, Animated, Pressable, AccessibilityInfo, StyleSheet } from '
 import NetInfo from '@react-native-community/netinfo';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+import { typography } from '../theme/tokens';
 import { triggerLightHaptic } from '../utils/haptics';
 
 export default function ScreenStateWrapper({
@@ -55,7 +56,7 @@ export default function ScreenStateWrapper({
   if (isLoading) {
     return (
       <View
-        style={[styles.skeletonScreen, { backgroundColor: colors.background }]}
+        style={[styles.skeletonScreen, { backgroundColor: 'transparent' }]}
         accessible={true} accessibilityRole="progressbar" accessibilityLabel="Chargement des données en cours"
         testID="screen-state-loading"
       >
@@ -72,7 +73,7 @@ export default function ScreenStateWrapper({
 
   if (isError) {
     return (
-      <View style={[styles.centerContainer, { backgroundColor: colors.background }]} testID="screen-state-error">
+      <View style={[styles.centerContainer, { backgroundColor: 'transparent' }]} testID="screen-state-error">
         <View style={[styles.iconCircle, { backgroundColor: colors.dangerLight }]}>
           <Ionicons name="alert-circle-outline" size={38} color={colors.danger} />
         </View>
@@ -95,7 +96,7 @@ export default function ScreenStateWrapper({
   if (isEmpty) {
     if (isOffline) {
       return (
-        <View style={[styles.centerContainer, { backgroundColor: colors.background }]} testID="screen-state-offline-empty">
+        <View style={[styles.centerContainer, { backgroundColor: 'transparent' }]} testID="screen-state-offline-empty">
           <View style={[styles.iconCircle, { backgroundColor: colors.warningLight }]}>
             <Ionicons name="cloud-offline-outline" size={38} color={colors.warning} />
           </View>
@@ -116,7 +117,7 @@ export default function ScreenStateWrapper({
 
     const handleEmptyPress = onEmptyAction || onRetry;
     return (
-      <View style={[styles.centerContainer, { backgroundColor: colors.background }]} testID="screen-state-empty">
+      <View style={[styles.centerContainer, { backgroundColor: 'transparent' }]} testID="screen-state-empty">
         <View style={[styles.iconCircle, { backgroundColor: colors.primaryLight }]}>
           <Ionicons name="footsteps-outline" size={38} color={colors.primary} />
         </View>
@@ -139,7 +140,7 @@ export default function ScreenStateWrapper({
   const bannerFg = colors.warningBannerText || '#FFFFFF';
 
   return (
-    <View style={[styles.contentContainer, { backgroundColor: colors.background }]} testID="screen-state-content">
+    <View style={[styles.contentContainer, { backgroundColor: 'transparent' }]} testID="screen-state-content">
       {isOffline && (
         <View
           style={[styles.offlineBanner, { backgroundColor: bannerBg }]}
@@ -167,7 +168,7 @@ const styles = StyleSheet.create({
   skeletonRow: { width: '100%', height: 68, borderRadius: 14, borderCurve: 'continuous' },
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 28 },
   iconCircle: { width: 72, height: 72, borderRadius: 22, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center', marginBottom: 16 },
-  stateTitle: { fontSize: 20, fontWeight: '700', letterSpacing: -0.4, textAlign: 'center', marginBottom: 8 },
+  stateTitle: { ...typography.title, textAlign: 'center', marginBottom: 8 },
   stateSubtitle: { fontSize: 15, lineHeight: 22, textAlign: 'center', marginBottom: 24 },
   actionButton: { minHeight: 44, minWidth: 140, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 12, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   actionButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },

@@ -1,9 +1,9 @@
 /**
  * Variable globale unique de palette (équivalent variable CSS racine).
  * Changer uniquement cette valeur pour basculer toute l'application :
- * - 'topo'    : Palette 1 — Atlas Nocturne & Liquid Glass (Cobalt, Émeraude & Or)
- * - 'terrain' : Palette 2 — Carnet de Terrain (Forêt, Cuivre & Or)
- * - 'oled'    : Palette 3 — Instrument OLED (Cyan, Signal & Or)
+ * - 'topo'    : Palette 1 — Atlas Nocturne & Liquid Glass (Cobalt & Émeraude)
+ * - 'terrain' : Palette 2 — Carnet de Terrain (Forêt & Cuivre)
+ * - 'oled'    : Palette 3 — Instrument OLED (Cyan & Signal)
  */
 export const ACTIVE_PALETTE_KEY = 'topo';
 
@@ -12,24 +12,23 @@ export const PALETTES = {
     name: 'Atlas Nocturne & Liquid Glass',
     light: {
       mode: 'light',
-      background: '#EFF3F8', surface: '#FFFFFF', surfaceSecondary: '#E2E8F2', card: '#FFFFFF',
-      text: '#0F172A', textSecondary: '#475569', textMuted: '#5B677B',
-      primary: '#0057D9', primaryLight: '#E5F0FF', onPrimary: '#FFFFFF',
-      walk: '#0E7C5B', walkLight: '#E1F7EF',
-      gold: '#9A5B00', goldLight: '#FEF3DC', goldBorder: 'rgba(154, 91, 0, 0.34)',
-      success: '#1A7F37', successText: '#146C2E', successLight: '#E6F7EC',
-      warning: '#B25000', warningBannerBg: '#B25000', warningBannerText: '#FFFFFF', warningLight: '#FFF3E4',
-      danger: '#C81E1E', dangerLight: '#FEECEC',
-      border: '#CBD5E1', separator: '#E2E8F0',
-      tabBar: 'rgba(255, 255, 255, 0.86)', tabBarInactive: '#5B677B',
-      blurBg: 'rgba(255, 255, 255, 0.84)', glassBg: 'rgba(255, 255, 255, 0.82)', glassBorder: 'rgba(15, 26, 46, 0.12)',
-      topoLine: 'rgba(0, 87, 217, 0.08)',
-      bgGradient: ['#EDF3FB', '#F4F7FC', '#E7EFFA'],
-      cardGradient: ['rgba(255, 255, 255, 0.96)', 'rgba(246, 250, 255, 0.90)'],
-      goldCardGradient: ['rgba(254, 243, 214, 0.94)', 'rgba(255, 255, 255, 0.96)', 'rgba(250, 247, 240, 0.95)'],
-      ctaGradient: ['#1E78FF', '#0057D9'],
-      accentGradient: ['#0057D9', '#0E7C5B'],
-      specHighlight: 'rgba(255, 255, 255, 0.95)',
+      background: '#DCE7F6', surface: '#FFFFFF', surfaceSecondary: '#D8E4F2', card: '#FFFFFF',
+      text: '#0B162C', textSecondary: '#3A4D6B', textMuted: '#4E6180',
+      primary: '#0057D9', primaryLight: '#DCEBFF', onPrimary: '#FFFFFF',
+      walk: '#0B7A58', walkLight: '#D8F5EA',
+      success: '#157A36', successText: '#12662D', successLight: '#DCF6E6',
+      warning: '#B25000', warningBannerBg: '#B25000', warningBannerText: '#FFFFFF', warningLight: '#FFF0DD',
+      danger: '#C81E1E', dangerLight: '#FDE5E5',
+      border: '#B9CCE4', separator: 'rgba(15, 42, 86, 0.11)',
+      tabBar: 'rgba(248, 251, 255, 0.84)', tabBarInactive: '#4E6180',
+      blurBg: 'rgba(248, 251, 255, 0.80)', glassBg: 'rgba(255, 255, 255, 0.78)', glassBorder: 'rgba(15, 42, 86, 0.14)',
+      topoLine: 'rgba(0, 87, 217, 0.14)',
+      bgGradient: ['#D2E2F7', '#E6EFFA', '#D8EAEB'],
+      cardGradient: ['rgba(255, 255, 255, 0.94)', 'rgba(243, 248, 255, 0.86)'],
+      accentCardGradient: ['rgba(208, 230, 255, 0.94)', 'rgba(255, 255, 255, 0.96)', 'rgba(222, 247, 238, 0.94)'],
+      ctaGradient: ['#1E78FF', '#0052CC'],
+      accentGradient: ['#0057D9', '#0B7A58'],
+      specHighlight: 'rgba(255, 255, 255, 0.98)',
       mapPolyline: '#0057D9', mapPolylineHalo: 'rgba(0, 87, 217, 0.24)',
       mapPolylineDashed: 'rgba(0, 87, 217, 0.50)', mapPolylineGhost: 'rgba(0, 87, 217, 0.18)', mapPolylineGhostDashed: 'rgba(0, 87, 217, 0.14)',
       exclusionFill: 'rgba(200, 30, 30, 0.16)', exclusionStroke: '#C81E1E',
@@ -41,7 +40,6 @@ export const PALETTES = {
       text: '#F7FAFF', textSecondary: '#C5D2E8', textMuted: '#8FA3C4',
       primary: '#2F8CFF', primaryLight: '#132D54', onPrimary: '#06152B',
       walk: '#2ED598', walkLight: '#0D2F27',
-      gold: '#F5B841', goldLight: '#2E2411', goldBorder: 'rgba(245, 184, 65, 0.45)',
       success: '#30D158', successText: '#30D158', successLight: '#102D1A',
       warning: '#FF9F0A', warningBannerBg: '#FF9F0A', warningBannerText: '#070D19', warningLight: '#332208',
       danger: '#FF5A52', dangerLight: '#36161B',
@@ -51,7 +49,7 @@ export const PALETTES = {
       topoLine: 'rgba(130, 178, 255, 0.11)',
       bgGradient: ['#050A14', '#0A162D', '#060D1A'],
       cardGradient: ['rgba(22, 36, 62, 0.84)', 'rgba(12, 21, 38, 0.90)'],
-      goldCardGradient: ['rgba(94, 70, 28, 0.62)', 'rgba(19, 30, 50, 0.90)', 'rgba(12, 20, 36, 0.95)'],
+      accentCardGradient: ['rgba(24, 58, 108, 0.72)', 'rgba(15, 28, 52, 0.90)', 'rgba(11, 24, 42, 0.94)'],
       ctaGradient: ['#48A3FF', '#1F73F5'],
       accentGradient: ['#2F8CFF', '#2ED598'],
       specHighlight: 'rgba(255, 255, 255, 0.24)',
@@ -69,7 +67,6 @@ export const PALETTES = {
       text: '#1C1D1A', textSecondary: '#55574E', textMuted: '#65675D',
       primary: '#166534', primaryLight: '#E4F3EA', onPrimary: '#FFFFFF',
       walk: '#B45309', walkLight: '#FDF1E4',
-      gold: '#9A5B00', goldLight: '#FEF3DC', goldBorder: 'rgba(154, 91, 0, 0.34)',
       success: '#166534', successText: '#14532D', successLight: '#E4F3EA',
       warning: '#9A3412', warningBannerBg: '#9A3412', warningBannerText: '#FFFFFF', warningLight: '#FFEDD5',
       danger: '#B91C1C', dangerLight: '#FEE2E2',
@@ -88,7 +85,6 @@ export const PALETTES = {
       text: '#F5F6F2', textSecondary: '#CDD1C8', textMuted: '#969C91',
       primary: '#34D399', primaryLight: '#103124', onPrimary: '#062016',
       walk: '#FB923C', walkLight: '#361E0D',
-      gold: '#F5B841', goldLight: '#2E2411', goldBorder: 'rgba(245, 184, 65, 0.45)',
       success: '#34D399', successText: '#34D399', successLight: '#103124',
       warning: '#FBBF24', warningBannerBg: '#FBBF24', warningBannerText: '#1C1D1A', warningLight: '#332708',
       danger: '#F87171', dangerLight: '#3B1616',
@@ -110,7 +106,6 @@ export const PALETTES = {
       text: '#0F172A', textSecondary: '#475569', textMuted: '#5B677B',
       primary: '#0369A1', primaryLight: '#E0F2FE', onPrimary: '#FFFFFF',
       walk: '#C2410C', walkLight: '#FFEDD5',
-      gold: '#9A5B00', goldLight: '#FEF3DC', goldBorder: 'rgba(154, 91, 0, 0.34)',
       success: '#047857', successText: '#065F46', successLight: '#D1FAE5',
       warning: '#A16207', warningBannerBg: '#A16207', warningBannerText: '#FFFFFF', warningLight: '#FEF3C7',
       danger: '#DC2626', dangerLight: '#FEE2E2',
@@ -129,7 +124,6 @@ export const PALETTES = {
       text: '#F8FAFC', textSecondary: '#CBD5E1', textMuted: '#94A3B8',
       primary: '#38BDF8', primaryLight: '#0C2D42', onPrimary: '#082032',
       walk: '#FF6B2C', walkLight: '#3A190B',
-      gold: '#F5B841', goldLight: '#2E2411', goldBorder: 'rgba(245, 184, 65, 0.45)',
       success: '#34D399', successText: '#34D399', successLight: '#0D2F23',
       warning: '#FACC15', warningBannerBg: '#FACC15', warningBannerText: '#0F172A', warningLight: '#352B07',
       danger: '#FF4D4F', dangerLight: '#3B1415',

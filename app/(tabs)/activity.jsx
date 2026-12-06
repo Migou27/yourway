@@ -1,11 +1,11 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import ScreenStateWrapper from '../../src/components/ScreenStateWrapper';
+import LiquidGlassSurface from '../../src/components/LiquidGlassSurface';
 import SegmentedControl from '../../src/components/SegmentedControl';
 import ActivityMapCard from '../../src/components/ActivityMapCard';
 import HeroPathScrubber from '../../src/components/HeroPathScrubber';
@@ -105,10 +105,7 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
           />
 
           <SafeAreaView pointerEvents="box-none" style={styles.topOverlaySafe} edges={['top']}>
-            <BlurView intensity={85} tint={isDark ? 'dark' : 'light'} style={[styles.topFloatingMenu, { borderColor: colors.glassBorder || colors.separator }]}>
-              <LinearGradient colors={isDark ? ['rgba(20, 32, 56, 0.78)', 'rgba(11, 20, 36, 0.86)'] : ['rgba(255, 255, 255, 0.88)', 'rgba(242, 247, 255, 0.82)']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
-              <View pointerEvents="none" style={[styles.topSheen, { backgroundColor: colors.specHighlight || 'rgba(255,255,255,0.22)' }]} />
-
+            <LiquidGlassSurface glassEffectStyle="regular" style={styles.topFloatingMenu}>
               <View style={styles.headerRow}>
                 <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Mon activité</Text>
                 <Pressable
@@ -116,9 +113,11 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
                   accessible={true} accessibilityRole="button"
                   accessibilityLabel={isAuthenticated ? 'Exporter le parcours en GPX ou JSON' : 'Export GPX verrouillé, créer un compte Cloud'}
                   testID="activity-export-button"
-                  style={({ pressed }) => [styles.exportBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : colors.surfaceSecondary, borderColor: colors.glassBorder || colors.separator, opacity: pressed ? 0.75 : 1 }]}
+                  style={({ pressed }) => [{ opacity: pressed ? 0.75 : 1 }]}
                 >
-                  <Ionicons name={isAuthenticated ? 'share-outline' : 'lock-closed-outline'} size={18} color={colors.text} />
+                  <LiquidGlassSurface isInteractive={true} glassEffectStyle="regular" style={styles.exportBtn}>
+                    <Ionicons name={isAuthenticated ? 'share-outline' : 'lock-closed-outline'} size={18} color={colors.text} />
+                  </LiquidGlassSurface>
                 </Pressable>
               </View>
 
@@ -159,7 +158,7 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
                   })}
                 </ScrollView>
               )}
-            </BlurView>
+            </LiquidGlassSurface>
           </SafeAreaView>
 
           <View pointerEvents="box-none" style={[styles.bottomFloatingWrap, { bottom: Math.max(12, insets.bottom + 4) + 76 }]}>
@@ -183,11 +182,10 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   mapStage: { flex: 1, width: '100%', height: '100%', position: 'relative' },
   topOverlaySafe: { position: 'absolute', top: 0, left: 12, right: 12, zIndex: 10 },
-  topFloatingMenu: { marginTop: 6, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 24, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden', gap: 10 },
-  topSheen: { position: 'absolute', top: 0, left: 24, right: 24, height: 1, zIndex: 2 },
+  topFloatingMenu: { marginTop: 6, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 24, gap: 10 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  exportBtn: { minWidth: 44, minHeight: 44, borderRadius: 22, borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
-  title: { ...typography.largeTitle, fontSize: 25 },
+  exportBtn: { minWidth: 44, minHeight: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
+  title: { ...typography.largeTitle, fontSize: 26, lineHeight: 34 },
   daysRow: { gap: 8, paddingTop: 2 },
   dayChip: { minHeight: 40, paddingHorizontal: 15, borderRadius: 20, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
   dayChipText: { fontSize: 13, fontWeight: '700', ...typography.tabular },

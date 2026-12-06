@@ -98,9 +98,9 @@ export default function CloudAccountSection({
 
   return (
     <View style={styles.sectionWrap}>
-      <GlassCard variant="gold" borderRadius={radius.xl} contentStyle={styles.cardPad}>
+      <GlassCard variant="accent" borderRadius={radius.xl} contentStyle={styles.cardPad}>
         <View style={styles.profileRow}>
-          <View style={[styles.avatarRing, { borderColor: colors.gold || '#F5B841' }]}>
+          <View style={[styles.avatarRing, { borderColor: colors.walk || colors.primary }]}>
             <LinearGradient colors={ctaGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
               <Text style={[styles.avatarText, { color: onPrimary }]}>{(user?.fullName || 'Y')[0].toUpperCase()}</Text>
             </LinearGradient>
@@ -108,8 +108,8 @@ export default function CloudAccountSection({
           <View style={styles.infoCol}>
             <View style={styles.nameBadgeRow}>
               <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{user?.fullName || 'Utilisateur YourWay'}</Text>
-              <View style={[styles.badge, { backgroundColor: colors.goldLight || colors.successLight, borderColor: colors.goldBorder || colors.separator }]}>
-                <Text style={[styles.badgeText, { color: colors.gold || colors.successText }]}>{user?.isDemo ? 'DÉMO' : 'PROTÉGÉ'}</Text>
+              <View style={[styles.badge, { backgroundColor: colors.walkLight || colors.successLight, borderColor: isDark ? 'rgba(46, 213, 152, 0.48)' : 'rgba(14, 124, 91, 0.30)' }]}>
+                <Text style={[styles.badgeText, { color: colors.walk || colors.successText }]}>{user?.isDemo ? 'DÉMO' : 'PROTÉGÉ'}</Text>
               </View>
             </View>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>{user?.email}</Text>

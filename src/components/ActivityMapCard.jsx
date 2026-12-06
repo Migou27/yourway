@@ -2,8 +2,8 @@ import React, { useRef, useEffect, useMemo, useCallback } from 'react';
 import { View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MapView, { Marker, Polyline } from 'react-native-maps';
-import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
+import LiquidGlassSurface from './LiquidGlassSurface';
 import { useTheme } from '../context/ThemeContext';
 import { radius } from '../theme/tokens';
 import { buildTrajectorySegments } from '../utils/deadReckoning';
@@ -106,7 +106,7 @@ export default function ActivityMapCard({
             title={`Position à ${currentTimeFormatted}`}
             description={currentLabel}
           >
-            <View style={[styles.puckGoldRing, { borderColor: colors.gold || '#F5B841', backgroundColor: 'rgba(46, 213, 152, 0.25)' }]}>
+            <View style={[styles.puckAccentRing, { borderColor: colors.primary, backgroundColor: 'rgba(46, 213, 152, 0.25)' }]}>
               <View style={[styles.puckEmerald, { backgroundColor: colors.walk || '#2ED598' }]}>
                 <View style={styles.puckWhiteCore} />
               </View>
@@ -123,22 +123,17 @@ export default function ActivityMapCard({
           testID="activity-recenter-btn"
           style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}
         >
-          <BlurView
-            intensity={85}
-            tint={isDark ? 'dark' : 'light'}
-            style={[
-              styles.gpsBtn,
-              {
-                borderColor: isFreeCamera ? colors.primary : (colors.glassBorder || colors.separator),
-                backgroundColor: isFreeCamera ? colors.primary : (colors.glassBg || colors.blurBg),
-              },
-            ]}
+          <LiquidGlassSurface
+            isInteractive={true}
+            glassEffectStyle="regular"
+            tintColor={isFreeCamera ? colors.primary : undefined}
+            style={styles.gpsBtn}
           >
             <Ionicons name={isFreeCamera ? 'locate' : 'navigate-outline'} size={17} color={isFreeCamera ? onPrimary : colors.text} />
             <Text style={[styles.gpsBtnText, { color: isFreeCamera ? onPrimary : colors.text }]}>
               {isFreeCamera ? 'Recentrer' : 'Suivi fixe'}
             </Text>
-          </BlurView>
+          </LiquidGlassSurface>
         </Pressable>
       </View>
     </View>
@@ -148,13 +143,13 @@ export default function ActivityMapCard({
 const styles = StyleSheet.create({
   mapContainer: { flex: 1, width: '100%', height: '100%', position: 'relative' },
   map: { flex: 1, width: '100%', height: '100%' },
-  puckGoldRing: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, justifyContent: 'center', alignItems: 'center' },
+  puckAccentRing: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, justifyContent: 'center', alignItems: 'center' },
   puckEmerald: { width: 22, height: 22, borderRadius: 11, justifyContent: 'center', alignItems: 'center' },
   puckWhiteCore: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#FFFFFF' },
   gpsFloatingWrap: { position: 'absolute', right: 14, zIndex: 15 },
   gpsBtn: {
-    minHeight: 44, paddingHorizontal: 15, borderRadius: radius.pill, borderCurve: 'continuous',
-    borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 7, overflow: 'hidden',
+    minHeight: 44, paddingHorizontal: 15, borderRadius: radius.pill,
+    flexDirection: 'row', alignItems: 'center', gap: 7,
   },
   gpsBtnText: { fontSize: 13, fontWeight: '700', letterSpacing: -0.2 },
 });

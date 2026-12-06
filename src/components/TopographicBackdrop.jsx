@@ -28,7 +28,7 @@ export default function TopographicBackdrop({ forceDark = false }) {
         accessible={false}
       />
       <LinearGradient
-        colors={isDark ? ['rgba(47, 140, 255, 0.14)', 'rgba(47, 140, 255, 0)', 'rgba(46, 213, 152, 0.08)'] : ['rgba(0, 87, 217, 0.06)', 'rgba(0, 87, 217, 0)', 'rgba(14, 124, 91, 0.05)']}
+        colors={isDark ? ['rgba(47, 140, 255, 0.14)', 'rgba(47, 140, 255, 0)', 'rgba(46, 213, 152, 0.08)'] : ['rgba(0, 87, 217, 0.13)', 'rgba(255, 255, 255, 0.10)', 'rgba(11, 122, 88, 0.10)']}
         start={{ x: 0.85, y: 0 }}
         end={{ x: 0.15, y: 1 }}
         style={StyleSheet.absoluteFill}

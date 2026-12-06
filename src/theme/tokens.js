@@ -1,6 +1,6 @@
 /**
  * Design Tokens YourWay — Atlas Nocturne & Liquid Glass
- * (Grille 4pt, rayons continus iOS, police Outfit pour titres/chiffres + SF Pro corps).
+ * (Grille 4pt, rayons continus iOS, police Outfit unifiée sur tous les titres/chiffres + SF Pro corps).
  */
 const IS_JEST = process.env.JEST_WORKER_ID !== undefined;
 
@@ -27,32 +27,37 @@ export const radius = {
   pill: 999,
 };
 
-export const FLOATING_TAB_BAR_OFFSET = 104;
+export const FLOATING_TAB_BAR_OFFSET = 108;
 
 export const typography = {
   largeTitle: {
-    fontSize: 32,
-    ...(fonts.displayBold ? { fontFamily: fonts.displayBold } : { fontWeight: '800' }),
-    letterSpacing: -0.5,
-  },
-  heroMetric: {
     fontSize: 30,
-    ...(fonts.displayExtraBold ? { fontFamily: fonts.displayExtraBold } : { fontWeight: '800' }),
-    letterSpacing: -0.6,
-    fontVariant: ['tabular-nums'],
-  },
-  title: {
-    fontSize: 21,
+    lineHeight: 38,
     ...(fonts.displayBold ? { fontFamily: fonts.displayBold } : { fontWeight: '700' }),
     letterSpacing: -0.4,
   },
+  heroMetric: {
+    fontSize: 30,
+    lineHeight: 36,
+    ...(fonts.displayBold ? { fontFamily: fonts.displayBold } : { fontWeight: '700' }),
+    letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
+  },
+  title: {
+    fontSize: 20,
+    lineHeight: 26,
+    ...(fonts.displayBold ? { fontFamily: fonts.displayBold } : { fontWeight: '700' }),
+    letterSpacing: -0.3,
+  },
   headline: {
     fontSize: 16,
+    lineHeight: 22,
     ...(fonts.displaySemiBold ? { fontFamily: fonts.displaySemiBold } : { fontWeight: '600' }),
     letterSpacing: -0.2,
   },
   metricValue: {
     fontSize: 18,
+    lineHeight: 24,
     ...(fonts.displayBold ? { fontFamily: fonts.displayBold } : { fontWeight: '700' }),
     letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
@@ -60,6 +65,11 @@ export const typography = {
   body: { fontSize: 15, fontWeight: '400', lineHeight: 21 },
   subhead: { fontSize: 13, fontWeight: '500', lineHeight: 18 },
   caption: { fontSize: 12, fontWeight: '500' },
-  sectionHeader: { fontSize: 12, fontWeight: '600', letterSpacing: 0.7 },
+  sectionHeader: {
+    fontSize: 11,
+    lineHeight: 16,
+    ...(fonts.displaySemiBold ? { fontFamily: fonts.displaySemiBold } : { fontWeight: '600' }),
+    letterSpacing: 1.0,
+  },
   tabular: { fontVariant: ['tabular-nums'] },
 };

@@ -86,8 +86,8 @@ export default function SettingsScreen() {
         <GlassCard borderRadius={radius.lg} style={styles.cardGap}>
           <View style={styles.row}>
             <View style={styles.rowLeft}>
-              <View style={[styles.iosBadge, { backgroundColor: colors.goldLight || colors.warningLight, borderColor: colors.goldBorder || colors.separator }]}>
-                <Ionicons name="notifications" size={17} color={colors.gold || colors.warning} />
+              <View style={[styles.iosBadge, { backgroundColor: colors.primaryLight, borderColor: isDark ? 'rgba(47,140,255,0.35)' : 'rgba(0,87,217,0.2)' }]}>
+                <Ionicons name="notifications" size={17} color={colors.primary} />
               </View>
               <View style={styles.flexOne}>
                 <Text style={[styles.rowTitle, { color: colors.text }]}>Notifications de suivi</Text>

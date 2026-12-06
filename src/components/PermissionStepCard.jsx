@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+import { typography } from '../theme/tokens';
 
 export default function PermissionStepCard({
   iconName,
@@ -132,9 +133,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   title: {
-    fontSize: 17,
-    fontWeight: '600',
-    letterSpacing: -0.4,
+    ...typography.headline,
     flex: 1,
   },
   statusPill: {

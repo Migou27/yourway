@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import MapView, { Circle, Marker } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+import { typography } from '../theme/tokens';
 import { searchFrenchAddresses } from '../services/addressService';
 import { triggerSelectionHaptic, triggerMediumHaptic, triggerSuccessHaptic } from '../utils/haptics';
 
@@ -171,7 +172,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   headerBtn: { minHeight: 44, minWidth: 64, justifyContent: 'center' },
-  headerTitle: { fontSize: 17, fontWeight: '700' },
+  headerTitle: { ...typography.title, fontSize: 18, lineHeight: 24 },
   cancelText: { fontSize: 16 },
   doneText: { fontSize: 16, fontWeight: '700', textAlign: 'right' },
   searchSection: { paddingHorizontal: 14, paddingVertical: 10, zIndex: 20 },

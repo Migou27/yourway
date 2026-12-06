@@ -57,7 +57,15 @@ export default function HomeScreen({ isLoading: propLoading, isError: propError,
               <View style={[styles.brandFrame, { borderColor: colors.glassBorder || colors.separator }]}>
                 <AppBrandMark size={38} />
               </View>
-              <Text style={[styles.largeTitle, { color: colors.text }]} accessibilityRole="header">YourWay</Text>
+              <Text
+                style={[styles.largeTitle, { color: colors.text }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                accessibilityRole="header"
+              >
+                YourWay
+              </Text>
             </View>
 
             <Pressable
@@ -142,10 +150,10 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   flexOne: { flex: 1 },
   scrollContent: { paddingHorizontal: spacing.lg, paddingBottom: FLOATING_TAB_BAR_OFFSET, gap: spacing.md },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.xs },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.xs, gap: 10 },
+  brandRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
   brandFrame: { borderRadius: 11, borderWidth: 1, overflow: 'hidden' },
-  largeTitle: { ...typography.largeTitle, fontSize: 30 },
+  largeTitle: { ...typography.largeTitle, flexShrink: 1, paddingRight: 4 },
   toggleShadow: { borderRadius: radius.pill, shadowOffset: { width: 0, height: 6 }, shadowRadius: 14 },
   trackingToggleBtn: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 7 },
   trackingToggleText: { fontSize: 14, fontWeight: '700' },

@@ -1,8 +1,8 @@
 import React, { useRef } from 'react';
 import { View, Text, Pressable, PanResponder, StyleSheet } from 'react-native';
-import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import LiquidGlassSurface from './LiquidGlassSurface';
 import { useTheme } from '../context/ThemeContext';
 import { typography } from '../theme/tokens';
 import { triggerSelectionHaptic, triggerSuccessHaptic, triggerLightHaptic } from '../utils/haptics';
@@ -51,15 +51,7 @@ export default function HeroPathScrubber({
   const accentGradient = colors.accentGradient || ['#2F8CFF', '#2ED598'];
 
   return (
-    <BlurView intensity={88} tint={isDark ? 'dark' : 'light'} style={[styles.sheet, { borderColor: colors.glassBorder || colors.separator }]}>
-      <LinearGradient
-        colors={isDark ? ['rgba(20, 32, 56, 0.84)', 'rgba(10, 18, 34, 0.92)'] : ['rgba(255, 255, 255, 0.90)', 'rgba(244, 248, 255, 0.88)']}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-      <View pointerEvents="none" style={[styles.topSheen, { backgroundColor: colors.specHighlight || 'rgba(255,255,255,0.22)' }]} />
-
+    <LiquidGlassSurface glassEffectStyle="regular" style={styles.sheet}>
       <View style={styles.grabberWrap}>
         <View style={[styles.grabber, { backgroundColor: isDark ? 'rgba(255,255,255,0.24)' : colors.separator }]} />
       </View>
@@ -154,13 +146,12 @@ export default function HeroPathScrubber({
           <Text style={[styles.summaryValue, { color: colors.primary }]}>{totalDistanceKm} km</Text>
         </View>
       </View>
-    </BlurView>
+    </LiquidGlassSurface>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: { borderRadius: 24, borderCurve: 'continuous', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14, borderWidth: 1, overflow: 'hidden' },
-  topSheen: { position: 'absolute', top: 0, left: 26, right: 26, height: 1, zIndex: 2 },
+  sheet: { borderRadius: 24, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 },
   grabberWrap: { alignItems: 'center', marginBottom: 8 },
   grabber: { width: 38, height: 4, borderRadius: 2 },
   emptyBox: { alignItems: 'center', paddingVertical: 8, gap: 8 },

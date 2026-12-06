@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+import { typography } from '../theme/tokens';
 import { triggerSelectionHaptic, triggerSuccessHaptic } from '../utils/haptics';
 
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
@@ -175,7 +176,7 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.48)', justifyContent: 'center', padding: 18 },
   sheet: { borderRadius: 24, borderCurve: 'continuous', padding: 18, borderWidth: StyleSheet.hairlineWidth },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  title: { fontSize: 18, fontWeight: '700', letterSpacing: -0.3 },
+  title: { ...typography.title, fontSize: 18, lineHeight: 24 },
   closeBtn: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   previewBadge: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, borderRadius: 14, borderCurve: 'continuous', marginBottom: 12 },
   previewText: { fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },

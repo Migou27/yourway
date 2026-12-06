@@ -7,7 +7,7 @@ import { radius } from '../theme/tokens';
 /**
  * Surface Liquid Glass signature YourWay :
  * dégradé interne translucide, reflet spéculaire en bord supérieur,
- * et variante "gold" avec aura dorée discrète (carte Passeport).
+ * et variante "accent" (halo Cobalt/Émeraude pour la carte Compte).
  */
 export default function GlassCard({
   children,
@@ -17,23 +17,23 @@ export default function GlassCard({
   contentStyle,
 }) {
   const { colors, isDark } = useTheme();
-  const isGold = variant === 'gold';
+  const isAccent = variant === 'accent';
 
-  const gradientColors = isGold
-    ? (colors.goldCardGradient || (isDark
-        ? ['rgba(94, 70, 28, 0.62)', 'rgba(19, 30, 50, 0.90)', 'rgba(12, 20, 36, 0.95)']
-        : ['rgba(254, 243, 214, 0.94)', 'rgba(255, 255, 255, 0.96)', 'rgba(250, 247, 240, 0.95)']))
+  const gradientColors = isAccent
+    ? (colors.accentCardGradient || (isDark
+        ? ['rgba(24, 58, 108, 0.72)', 'rgba(15, 28, 52, 0.90)', 'rgba(11, 24, 42, 0.94)']
+        : ['rgba(222, 238, 255, 0.94)', 'rgba(255, 255, 255, 0.96)', 'rgba(235, 249, 244, 0.94)']))
     : (colors.cardGradient || (isDark
         ? ['rgba(22, 36, 62, 0.84)', 'rgba(12, 21, 38, 0.90)']
         : ['rgba(255, 255, 255, 0.96)', 'rgba(246, 250, 255, 0.90)']));
 
-  const borderColor = isGold
-    ? (colors.goldBorder || 'rgba(245, 184, 65, 0.55)')
+  const borderColor = isAccent
+    ? (isDark ? 'rgba(47, 140, 255, 0.42)' : 'rgba(0, 87, 217, 0.24)')
     : (colors.glassBorder || colors.separator);
 
-  const topSheenColor = isGold
-    ? (isDark ? 'rgba(245, 184, 65, 0.55)' : 'rgba(154, 91, 0, 0.35)')
-    : (colors.specHighlight || (isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.9)'));
+  const topSheenColor = isAccent
+    ? (isDark ? 'rgba(120, 185, 255, 0.48)' : 'rgba(255, 255, 255, 0.98)')
+    : (colors.specHighlight || (isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.95)'));
 
   return (
     <View
@@ -41,8 +41,8 @@ export default function GlassCard({
         styles.shadowOuter,
         {
           borderRadius,
-          shadowOpacity: isDark ? (isGold ? 0.36 : 0.28) : 0.08,
-          shadowColor: isGold && isDark ? '#F5B841' : '#000000',
+          shadowOpacity: isDark ? (isAccent ? 0.34 : 0.28) : (isAccent ? 0.18 : 0.13),
+          shadowColor: isDark ? (isAccent ? '#1B6EF3' : '#000000') : '#0E2A5C',
         },
         style,
       ]}

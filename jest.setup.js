@@ -88,6 +88,17 @@ jest.mock('expo-blur', () => {
   };
 });
 
+jest.mock('expo-glass-effect', () => {
+  const ReactLib = require('react');
+  const { View: RNView } = require('react-native');
+  return {
+    GlassView: (props) => ReactLib.createElement(RNView, props, props.children),
+    GlassContainer: (props) => ReactLib.createElement(RNView, props, props.children),
+    isLiquidGlassAvailable: () => false,
+    isGlassEffectAPIAvailable: () => false,
+  };
+});
+
 jest.mock('expo-linear-gradient', () => {
   const ReactLib = require('react');
   const { View: RNView } = require('react-native');

@@ -3,6 +3,7 @@ import { Modal, View, Text, TextInput, Pressable, ScrollView, ActivityIndicator,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+import { typography } from '../theme/tokens';
 import TransitStationSelectorView from './TransitStationSelectorView';
 import { FRENCH_CITIES, searchTransitLines, searchSncfStations, fetchLineStationsAndGeometry, fetchExactRailRoute } from '../services/transitService';
 import { triggerSelectionHaptic, triggerSuccessHaptic } from '../utils/haptics';
@@ -184,7 +185,7 @@ export default function TransitRoutePickerModal({ visible, onClose, onConfirmRou
 const styles = StyleSheet.create({
   fullScreen: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  headerBtn: { minWidth: 68, minHeight: 44, justifyContent: 'center' }, cancelText: { fontSize: 16, fontWeight: '500' }, changeLineText: { fontSize: 16, fontWeight: '600', textAlign: 'right' }, headerTitle: { fontSize: 18, fontWeight: '700' },
+  headerBtn: { minWidth: 68, minHeight: 44, justifyContent: 'center' }, cancelText: { fontSize: 16, fontWeight: '500' }, changeLineText: { fontSize: 16, fontWeight: '600', textAlign: 'right' }, headerTitle: { ...typography.title, fontSize: 18, lineHeight: 24 },
   topTabsWrap: { paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth }, segmentedBar: { flexDirection: 'row', borderRadius: 12, borderCurve: 'continuous', padding: 3 },
   segTab: { flex: 1, minHeight: 44, borderRadius: 10, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }, segTabText: { fontSize: 13, fontWeight: '700' },
   body: { flex: 1, paddingHorizontal: 16, paddingTop: 12 }, cityScrollBar: { flexGrow: 0, flexShrink: 0, height: 48, marginBottom: 8 }, cityScroll: { gap: 8, alignItems: 'center', paddingRight: 8 },
