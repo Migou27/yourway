@@ -17,19 +17,21 @@ export default function ExclusionZoneManager({ zones = [], currentLocation, onAd
   const [locationLabel, setLocationLabel] = useState('Ma position actuelle (200 m autour par défaut)');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const mapRef = useRef(null);
+  const hasManualSelectionRef = useRef(false);
 
   useEffect(() => {
-    if (!currentLocation) return;
+    if (!currentLocation || hasManualSelectionRef.current || isModalOpen) return;
     setSelectedCoords(currentLocation);
     if (mapRef.current && typeof mapRef.current.animateToRegion === 'function') {
       mapRef.current.animateToRegion({ ...currentLocation, latitudeDelta: 0.025, longitudeDelta: 0.025 }, 200);
     }
-  }, [currentLocation?.latitude, currentLocation?.longitude]);
+  }, [currentLocation?.latitude, currentLocation?.longitude, isModalOpen]);
 
   const handleMapSelect = (evt) => {
     const coord = evt?.nativeEvent?.coordinate;
     if (coord && typeof coord.latitude === 'number') {
       triggerMediumHaptic();
+      hasManualSelectionRef.current = true;
       setSelectedCoords(coord);
       setLocationLabel(`Point sur carte (${coord.latitude.toFixed(4)}, ${coord.longitude.toFixed(4)})`);
     }
@@ -39,6 +41,7 @@ export default function ExclusionZoneManager({ zones = [], currentLocation, onAd
     triggerMediumHaptic();
     const parsedRadius = Number(zoneRadius) || 200;
     onAddZone({ name: zoneName.trim() || `Zone (${parsedRadius}m)`, latitude: selectedCoords.latitude, longitude: selectedCoords.longitude, radius: parsedRadius });
+    hasManualSelectionRef.current = false;
     setZoneName('');
     setZoneRadius('200');
   };

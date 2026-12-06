@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Modal, View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
+import { Modal, View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MapView, { Circle, Marker } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,6 +13,7 @@ const QUICK_LABELS = ['Domicile', 'Travail', 'Campus', 'Cabinet médical'];
 export default function ZonePickerModal({ visible, currentLocation, initialName = '', initialRadius = 200, onClose, onConfirmZone }) {
   const { colors, isDark } = useTheme();
   const mapRef = useRef(null);
+  const wasVisibleRef = useRef(false);
   const [name, setName] = useState(initialName);
   const [radius, setRadius] = useState(Number(initialRadius) || 200);
   const [coords, setCoords] = useState(currentLocation || { latitude: 48.8566, longitude: 2.3522 });
@@ -22,10 +23,13 @@ export default function ZonePickerModal({ visible, currentLocation, initialName 
   const [isSearching, setIsSearching] = useState(false);
 
   useEffect(() => {
-    if (!visible) return;
+    const justOpened = visible && !wasVisibleRef.current;
+    wasVisibleRef.current = visible;
+    if (!justOpened) return;
     setName(initialName || '');
     setRadius(Number(initialRadius) || 200);
     if (currentLocation?.latitude) setCoords(currentLocation);
+    setAddressLabel('Position actuelle (200 m autour par défaut)');
     setSuggestions([]);
     setSearchQuery('');
   }, [visible, initialName, initialRadius, currentLocation]);
@@ -83,6 +87,7 @@ export default function ZonePickerModal({ visible, currentLocation, initialName 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
+        <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={[styles.topBar, { borderBottomColor: colors.separator }]}>
           <Pressable onPress={onClose} accessible={true} accessibilityRole="button" accessibilityLabel="Annuler" style={styles.headerBtn}>
             <Text style={[styles.cancelText, { color: colors.textSecondary }]}>Annuler</Text>
@@ -104,6 +109,7 @@ export default function ZonePickerModal({ visible, currentLocation, initialName 
               placeholderTextColor={colors.textMuted}
               accessible={true}
               accessibilityLabel="Rechercher une adresse ou une commune en France"
+              testID="zone-modal-search-input"
             />
             {isSearching && <ActivityIndicator size="small" color={colors.primary} />}
             {Boolean(searchQuery) && (
@@ -143,7 +149,7 @@ export default function ZonePickerModal({ visible, currentLocation, initialName 
               </Pressable>
             ))}
           </View>
-          <TextInput style={[styles.nameInput, { backgroundColor: colors.background, color: colors.text, borderColor: colors.separator }]} value={name} onChangeText={setName} placeholder="Nom de la zone (ex: Domicile, Bureau...)" placeholderTextColor={colors.textMuted} accessible={true} accessibilityLabel="Nom de la zone d'exclusion" />
+          <TextInput style={[styles.nameInput, { backgroundColor: colors.background, color: colors.text, borderColor: colors.separator }]} value={name} onChangeText={setName} placeholder="Nom de la zone (ex: Domicile, Bureau...)" placeholderTextColor={colors.textMuted} accessible={true} accessibilityLabel="Nom de la zone d'exclusion" testID="zone-modal-name-input" />
           <View style={styles.radiusRow}>
             {RADIUS_OPTIONS.map((r) => (
               <Pressable key={r} onPress={() => { triggerSelectionHaptic(); setRadius(r); }} accessible={true} accessibilityRole="button" accessibilityState={{ selected: radius === r }} accessibilityLabel={`Rayon de ${r} mètres`} style={[styles.radiusBtn, { backgroundColor: radius === r ? colors.primary : colors.background, borderColor: colors.separator }]}>
@@ -155,6 +161,7 @@ export default function ZonePickerModal({ visible, currentLocation, initialName 
             <Text style={styles.confirmBtnText}>Enregistrer la zone ({radius} m autour)</Text>
           </Pressable>
         </View>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>
   );
