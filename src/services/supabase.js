@@ -1,5 +1,5 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
+import { secureVaultStorage } from './secureVaultStorage';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey =
@@ -23,7 +23,7 @@ export const isCloudSyncEnabled = Boolean(enableCloudSyncFlag && isSupabaseConfi
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
-        storage: AsyncStorage,
+        storage: secureVaultStorage,
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: false,

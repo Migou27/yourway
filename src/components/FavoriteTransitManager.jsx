@@ -1,18 +1,40 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, Switch, StyleSheet } from 'react-native';
+import { View, Text, Pressable, Switch, Alert, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import TransitRoutePickerModal from './TransitRoutePickerModal';
 import { triggerLightHaptic, triggerWarningHaptic } from '../utils/haptics';
 
+const FREE_LOCAL_ROUTE_LIMIT = 1;
+
 export default function FavoriteTransitManager({
   routes = [],
+  isAuthenticated = false,
+  onPromptCloudAccount,
   onAddRoute,
   onDeleteRoute,
   onToggleRoute,
 }) {
   const { colors } = useTheme();
   const [modalVisible, setModalVisible] = useState(false);
+
+  const isLimitReached = !isAuthenticated && routes.length >= FREE_LOCAL_ROUTE_LIMIT;
+
+  const handlePressAdd = () => {
+    triggerLightHaptic();
+    if (isLimitReached) {
+      Alert.alert(
+        'Trajets favoris illimités · Compte Cloud',
+        'En mode invité local, 1 trajet favori est inclus. Créez un compte gratuit (chiffré E2EE) pour enregistrer un nombre illimité de lignes et les synchroniser.',
+        [
+          { text: 'Plus tard', style: 'cancel' },
+          { text: 'Créer un compte', onPress: () => { if (typeof onPromptCloudAccount === 'function') onPromptCloudAccount(); } },
+        ]
+      );
+      return;
+    }
+    setModalVisible(true);
+  };
 
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.separator }]}>
@@ -26,34 +48,33 @@ export default function FavoriteTransitManager({
               Trajets favoris (Transports)
             </Text>
             <Text style={[styles.cardSubtitle, { color: colors.textSecondary }]}>
-              Remplace les coupures GPS par le tracé réel de la ligne (Aller & Retour)
+              {isAuthenticated
+                ? 'Lignes illimitées · Reconstitution rail Aller & Retour'
+                : `${routes.length}/${FREE_LOCAL_ROUTE_LIMIT} trajet gratuit en local · Illimité avec compte`}
             </Text>
           </View>
         </View>
 
         <Pressable
-          onPress={() => {
-            triggerLightHaptic();
-            setModalVisible(true);
-          }}
+          onPress={handlePressAdd}
           accessible={true}
           accessibilityRole="button"
-          accessibilityLabel="Ajouter un trajet de transport favori"
+          accessibilityLabel={isLimitReached ? 'Ajouter un trajet favori, nécessite un compte Cloud' : 'Ajouter un trajet de transport favori'}
           testID="open-transit-picker-btn"
           style={({ pressed }) => [
             styles.addBtn,
-            { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1 },
+            { backgroundColor: isLimitReached ? colors.surfaceSecondary : colors.primary, opacity: pressed ? 0.8 : 1 },
           ]}
         >
-          <Ionicons name="add" size={17} color="#FFFFFF" />
-          <Text style={styles.addBtnText}>Ajouter</Text>
+          <Ionicons name={isLimitReached ? 'lock-closed' : 'add'} size={16} color={isLimitReached ? colors.primary : '#FFFFFF'} />
+          <Text style={[styles.addBtnText, { color: isLimitReached ? colors.primary : '#FFFFFF' }]}>Ajouter</Text>
         </Pressable>
       </View>
 
       {routes.length === 0 ? (
         <View style={[styles.emptyBox, { backgroundColor: colors.surfaceSecondary }]}>
           <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-            Aucun trajet enregistré. Ajoutez vos lignes habituelles (RER, Métro, Train, Tram) pour reconstituer vos trajets souterrains ou hors-ligne.
+            Aucun trajet enregistré. Ajoutez vos lignes habituelles (RER, Métro, Train, Tram, TGV) pour reconstituer vos trajets souterrains ou hors-ligne.
           </Text>
         </View>
       ) : (
@@ -61,10 +82,7 @@ export default function FavoriteTransitManager({
           {routes.map((route) => {
             const isEnabled = route.enabled !== false;
             return (
-              <View
-                key={route.id}
-                style={[styles.routeRow, { borderTopColor: colors.separator }]}
-              >
+              <View key={route.id} style={[styles.routeRow, { borderTopColor: colors.separator }]}>
                 <View style={[styles.badge, { backgroundColor: route.lineColor || colors.primary }]}>
                   <Text style={styles.badgeText}>{route.lineCode || route.lineMode}</Text>
                 </View>
@@ -81,23 +99,20 @@ export default function FavoriteTransitManager({
                 {onToggleRoute && (
                   <Switch
                     value={isEnabled}
-                    onValueChange={() => {
-                      triggerLightHaptic();
-                      onToggleRoute(route.id);
-                    }}
+                    onValueChange={() => { triggerLightHaptic(); onToggleRoute(route.id); }}
                     trackColor={{ false: colors.surfaceSecondary, true: colors.primary }}
+                    accessible={true}
+                    accessibilityRole="switch"
+                    accessibilityLabel={`Activer la détection automatique du trajet ${route.lineName}`}
                   />
                 )}
 
                 <Pressable
-                  onPress={() => {
-                    triggerWarningHaptic();
-                    if (typeof onDeleteRoute === 'function') onDeleteRoute(route.id);
-                  }}
+                  onPress={() => { triggerWarningHaptic(); if (typeof onDeleteRoute === 'function') onDeleteRoute(route.id); }}
                   accessible={true}
                   accessibilityRole="button"
                   accessibilityLabel={`Supprimer le trajet ${route.lineName}`}
-                  style={styles.deleteBtn}
+                  style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.65 : 1 }]}
                 >
                   <Ionicons name="trash-outline" size={18} color={colors.danger} />
                 </Pressable>
@@ -110,35 +125,30 @@ export default function FavoriteTransitManager({
       <TransitRoutePickerModal
         visible={modalVisible}
         onClose={() => setModalVisible(false)}
-        onConfirmRoute={(payload) => {
-          if (typeof onAddRoute === 'function') onAddRoute(payload);
-        }}
+        onConfirmRoute={(payload) => { if (typeof onAddRoute === 'function') onAddRoute(payload); }}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 20, borderCurve: 'continuous', padding: 16,
-    borderWidth: StyleSheet.hairlineWidth, marginBottom: 16,
-  },
+  card: { borderRadius: 20, borderCurve: 'continuous', padding: 16, borderWidth: StyleSheet.hairlineWidth, marginBottom: 16 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 },
   titleWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
-  iconBox: { width: 36, height: 36, borderRadius: 10, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
+  iconBox: { width: 40, height: 40, borderRadius: 12, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
   titleTextWrap: { flex: 1 },
   cardTitle: { fontSize: 16, fontWeight: '700', letterSpacing: -0.3 },
   cardSubtitle: { fontSize: 12, marginTop: 2 },
-  addBtn: { minHeight: 38, paddingHorizontal: 12, borderRadius: 19, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 4 },
-  addBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  addBtn: { minHeight: 44, minWidth: 44, paddingHorizontal: 14, borderRadius: 22, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 5 },
+  addBtnText: { fontSize: 13, fontWeight: '700' },
   emptyBox: { borderRadius: 12, padding: 12 },
   emptyText: { fontSize: 13, lineHeight: 18 },
   listWrap: { marginTop: 2 },
-  routeRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, gap: 10 },
+  routeRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, gap: 8 },
   badge: { minWidth: 38, height: 26, borderRadius: 7, paddingHorizontal: 7, justifyContent: 'center', alignItems: 'center' },
   badgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
   routeInfo: { flex: 1 },
   routeStations: { fontSize: 14, fontWeight: '600' },
   routeMeta: { fontSize: 12, marginTop: 2, fontVariant: ['tabular-nums'] },
-  deleteBtn: { width: 36, height: 36, justifyContent: 'center', alignItems: 'center' },
+  deleteBtn: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
 });

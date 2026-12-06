@@ -4,7 +4,8 @@ import { isWithinWeeklySchedule, isInExclusionZone, getFirstAndLastActivity, get
 import { sendLocalTrackingNotification } from '../services/notificationService';
 import { startBackgroundLocationTracking, stopBackgroundLocationTracking, initForegroundLocationSession, processIncomingLocations, setForegroundTripListener } from '../services/locationTask';
 import { readNativePedometerToday } from '../services/pedometerService';
-import { DEFAULT_WEEKLY_SCHEDULE, DEFAULT_EXCLUSION_ZONES, MOCK_EXCLUSION_ZONES, buildInitialLocalTrips, loadLocalAppState, saveOnboardingDone, saveLocalSchedule, saveLocalExclusionZones, saveLocalFavoriteRoutes, saveLocalDailyTripsMap, saveLocalTrackingEnabled } from '../services/localStorageService';
+import { syncAllUserStateToCloud, pullEncryptedBackupFromSupabase } from '../services/trackingSync';
+import { DEFAULT_WEEKLY_SCHEDULE, DEFAULT_EXCLUSION_ZONES, MOCK_EXCLUSION_ZONES, buildInitialLocalTrips, loadLocalAppState, saveOnboardingDone, saveLocalSchedule, saveLocalExclusionZones, saveLocalFavoriteRoutes, saveLocalDailyTripsMap, saveLocalTrackingEnabled, saveLocalNotificationsEnabled } from '../services/localStorageService';
 
 const DEFAULT_CURRENT_LOCATION = { latitude: 48.8566, longitude: 2.3522 };
 const TrackingContext = createContext(null);
@@ -18,7 +19,7 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
   const [favoriteRoutes, setFavoriteRoutes] = useState([]);
   const [dailyTripsMap, setDailyTripsMap] = useState({});
   const [isTrackingEnabled, setIsTrackingEnabled] = useState(true);
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [notificationsEnabled, setNotificationsEnabledState] = useState(true);
   const [currentLocation, setCurrentLocation] = useState(DEFAULT_CURRENT_LOCATION);
   const [pedometerToday, setPedometerToday] = useState(null);
   const [screenSimState, setScreenSimState] = useState({ isLoading: false, isError: false, isOffline: false });
@@ -40,6 +41,7 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
         setHasCompletedOnboarding(loaded.hasCompletedOnboarding);
         setIsMockDataEnabled(Boolean(loaded.isMockDataEnabled));
         setIsTrackingEnabled(loaded.isTrackingEnabled !== false);
+        setNotificationsEnabledState(loaded.notificationsEnabled !== false);
         if (loaded.schedule) {
           setSchedule({
             ...DEFAULT_WEEKLY_SCHEDULE, ...loaded.schedule,
@@ -85,6 +87,7 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
     };
   }, []);
 
+  const setNotificationsEnabled = (val) => { setNotificationsEnabledState(Boolean(val)); saveLocalNotificationsEnabled(Boolean(val)); };
   const completeOnboarding = async () => { setHasCompletedOnboarding(true); await saveOnboardingDone(true); };
   const resetOnboarding = async () => { setHasCompletedOnboarding(false); await saveOnboardingDone(false); };
 
@@ -103,10 +106,24 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
     await Promise.all([saveLocalDailyTripsMap({}, false), saveLocalExclusionZones([])]);
   };
 
+  const syncToCloud = async (userId) => syncAllUserStateToCloud(userId, { dailyTripsMap, schedule, exclusionZones, favoriteRoutes });
+
+  const restoreFromCloud = async (userId) => {
+    const res = await pullEncryptedBackupFromSupabase(userId);
+    if (!res.restored) return res;
+    const mergedTrips = { ...dailyTripsMap, ...(res.dailyTripsMap || {}) };
+    setDailyTripsMap(mergedTrips);
+    await saveLocalDailyTripsMap(mergedTrips, false);
+    if (res.settings?.schedule) { setSchedule(res.settings.schedule); await saveLocalSchedule(res.settings.schedule); }
+    if (Array.isArray(res.settings?.exclusionZones)) { setExclusionZones(res.settings.exclusionZones); await saveLocalExclusionZones(res.settings.exclusionZones); }
+    if (Array.isArray(res.settings?.favoriteRoutes)) { setFavoriteRoutes(res.settings.favoriteRoutes); await saveLocalFavoriteRoutes(res.settings.favoriteRoutes); }
+    return res;
+  };
+
   const updateSchedule = (nextStartHour, nextEndHour, enabled = schedule.enabled, nextDays = null) => {
     const updated = { ...schedule, startHour: nextStartHour, endHour: nextEndHour, enabled, days: nextDays || schedule.days || DEFAULT_WEEKLY_SCHEDULE.days };
     setSchedule(updated); saveLocalSchedule(updated);
-    if (notificationsEnabled) sendLocalTrackingNotification('Plage horaire mise à jour', `Suivi actif de ${nextStartHour} à ${nextEndHour}.`);
+    if (notificationsEnabled) sendLocalTrackingNotification('Plage horaire mise à jour', `Suivi actif de ${nextStartHour} à ${nextEndHour}.`, '/(tabs)/rules');
   };
 
   const updateDaySchedule = (dayKey, dayUpdates) => {
@@ -172,7 +189,7 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
         favoriteRoutes, addFavoriteRoute, removeFavoriteRoute, toggleFavoriteRoute,
         isTrackingEnabled, toggleBackgroundTracking, trackingStatus, notificationsEnabled, setNotificationsEnabled,
         currentLocation, setCurrentLocation, dailyTripsMap, availableDates, getActivitySummary,
-        screenSimState, setScreenSimState, refreshData,
+        syncToCloud, restoreFromCloud, screenSimState, setScreenSimState, refreshData,
       }}
     >
       {children}

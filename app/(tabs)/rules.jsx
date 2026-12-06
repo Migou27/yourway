@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Text, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import ScreenStateWrapper from '../../src/components/ScreenStateWrapper';
 import WeeklyScheduleCard from '../../src/components/WeeklyScheduleCard';
 import ExclusionZoneManager from '../../src/components/ExclusionZoneManager';
 import FavoriteTransitManager from '../../src/components/FavoriteTransitManager';
 import { useTheme } from '../../src/context/ThemeContext';
+import { useAuth } from '../../src/context/AuthContext';
 import { useExclusionZones } from '../../src/hooks/useExclusionZones';
 
 export default function RulesScreen({
@@ -17,6 +19,8 @@ export default function RulesScreen({
   onZoneAdded,
 }) {
   const { colors } = useTheme();
+  const { isAuthenticated } = useAuth();
+  const router = useRouter();
   const { data, status, error, isOffline: hookOffline, refetch, actions } = useExclusionZones();
   const { schedule, exclusionZones, favoriteRoutes = [], currentLocation } = data;
   const [localZones, setLocalZones] = useState(null);
@@ -30,22 +34,14 @@ export default function RulesScreen({
 
   const handleSaveGenericSchedule = (startHour, endHour) => {
     actions.updateSchedule(startHour, endHour, true);
-    if (typeof onScheduleChange === 'function') {
-      onScheduleChange({ startHour, endHour });
-    }
+    if (typeof onScheduleChange === 'function') onScheduleChange({ startHour, endHour });
   };
 
   const handleAddZone = (zonePayload) => {
     const created = actions.addExclusionZone(zonePayload);
-    const newZoneObj = created || {
-      id: `zone-${Date.now()}`,
-      ...zonePayload,
-      enabled: true,
-    };
+    const newZoneObj = created || { id: `zone-${Date.now()}`, ...zonePayload, enabled: true };
     setLocalZones((prev) => [...(prev !== null ? prev : exclusionZones), newZoneObj]);
-    if (typeof onZoneAdded === 'function') {
-      onZoneAdded(newZoneObj);
-    }
+    if (typeof onZoneAdded === 'function') onZoneAdded(newZoneObj);
   };
 
   const handleDeleteZone = (zoneId) => {
@@ -56,20 +52,15 @@ export default function RulesScreen({
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
       <ScreenStateWrapper
-        isLoading={isLoading}
-        isError={isError}
-        isEmpty={isEmpty}
-        isOffline={isOffline}
-        errorMessage={error || undefined}
-        emptyMessage="Aucune règle de suivi configurée."
-        onRetry={refetch}
+        isLoading={isLoading} isError={isError} isEmpty={isEmpty} isOffline={isOffline}
+        errorMessage={error || undefined} emptyMessage="Aucune règle de suivi configurée." onRetry={refetch}
       >
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <Text style={[styles.largeTitle, { color: colors.text }]} accessibilityRole="header">
             Zones & Horaires
           </Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Définissez vos plages autorisées par défaut ou par jour, ainsi que vos zones privées.
+            Définissez vos plages autorisées par défaut ou par jour, vos zones privées et vos lignes favorites.
           </Text>
 
           <WeeklyScheduleCard
@@ -87,6 +78,8 @@ export default function RulesScreen({
 
           <FavoriteTransitManager
             routes={favoriteRoutes}
+            isAuthenticated={isAuthenticated}
+            onPromptCloudAccount={() => router.push('/(auth)/register')}
             onAddRoute={actions.addFavoriteRoute}
             onDeleteRoute={actions.removeFavoriteRoute}
             onToggleRoute={actions.toggleFavoriteRoute}

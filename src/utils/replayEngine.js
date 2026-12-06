@@ -91,9 +91,9 @@ export function computeReplayFrame(pointsOrPrepared = [], progressRatio = 1) {
   const clamped = Math.max(0, Math.min(1, Number(progressRatio) || 0));
   const maxIndex = sorted.length - 1;
 
-  let lowerIdx = 0;
-  let upperIdx = 0;
-  let segmentFraction = 0;
+  let lowerIdx;
+  let upperIdx;
+  let segmentFraction;
   let cumulativeMeters = 0;
 
   if (totalDist > 1) {

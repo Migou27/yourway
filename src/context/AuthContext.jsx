@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase, isCloudSyncEnabled } from '../services/supabase';
+import { secureVaultStorage } from '../services/secureVaultStorage';
 import { initializeUserVaultKey, clearUserVaultKey, flushSyncQueue } from '../services/trackingSync';
 
-const AUTH_STORAGE_KEY = '@yourway_auth_user';
+const AUTH_STORAGE_KEY = 'yourway_auth_user_v1';
 
 const DEMO_USER = {
   id: 'demo-user-yourway-001',
@@ -32,7 +32,7 @@ export function AuthProvider({ children, initialUser = null }) {
   useEffect(() => {
     let isMounted = true;
     if (initialUser) return undefined;
-    AsyncStorage.getItem(AUTH_STORAGE_KEY)
+    secureVaultStorage.getItem(AUTH_STORAGE_KEY)
       .then((saved) => { if (isMounted && saved) setUser(JSON.parse(saved)); })
       .catch(() => {});
     return () => { isMounted = false; };
@@ -61,10 +61,10 @@ export function AuthProvider({ children, initialUser = null }) {
           isDemo: false,
         };
         setUser(loggedUser);
-        await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(loggedUser));
+        await secureVaultStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(loggedUser));
         flushSyncQueue(loggedUser.id).catch(() => {});
         setIsAuthLoading(false);
-        return { error: null };
+        return { error: null, user: loggedUser };
       }
 
       const localUser = {
@@ -74,9 +74,9 @@ export function AuthProvider({ children, initialUser = null }) {
         isDemo: trimmedEmail === 'demo@yourway.app',
       };
       setUser(localUser);
-      await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(localUser));
+      await secureVaultStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(localUser));
       setIsAuthLoading(false);
-      return { error: null };
+      return { error: null, user: localUser };
     } catch (err) {
       setIsAuthLoading(false);
       return { error: err?.message || 'Erreur de connexion.' };
@@ -110,10 +110,10 @@ export function AuthProvider({ children, initialUser = null }) {
           isDemo: false,
         };
         setUser(createdUser);
-        await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(createdUser));
+        await secureVaultStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(createdUser));
         flushSyncQueue(createdUser.id).catch(() => {});
         setIsAuthLoading(false);
-        return { error: null };
+        return { error: null, user: createdUser, needsEmailConfirm: !data.session };
       }
 
       const newUser = {
@@ -123,9 +123,9 @@ export function AuthProvider({ children, initialUser = null }) {
         isDemo: false,
       };
       setUser(newUser);
-      await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(newUser));
+      await secureVaultStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(newUser));
       setIsAuthLoading(false);
-      return { error: null };
+      return { error: null, user: newUser };
     } catch (err) {
       setIsAuthLoading(false);
       return { error: err?.message || 'Erreur lors de la création du compte.' };
@@ -134,14 +134,14 @@ export function AuthProvider({ children, initialUser = null }) {
 
   const signInWithDemo = async () => {
     setUser(DEMO_USER);
-    await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(DEMO_USER)).catch(() => {});
+    await secureVaultStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(DEMO_USER)).catch(() => {});
   };
 
   const signOut = async () => {
     try {
       if (isCloudSyncEnabled && supabase) await supabase.auth.signOut();
       await clearUserVaultKey();
-      await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
+      await secureVaultStorage.removeItem(AUTH_STORAGE_KEY);
     } catch (_err) {}
     setUser(null);
   };
@@ -153,7 +153,7 @@ export function AuthProvider({ children, initialUser = null }) {
         if (error) return { error: error.message };
       }
       await clearUserVaultKey();
-      await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
+      await secureVaultStorage.removeItem(AUTH_STORAGE_KEY);
       setUser(null);
       return { error: null };
     } catch (err) {
