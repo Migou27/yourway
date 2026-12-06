@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useMemo, useCallback } from 'react';
 import { View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +17,7 @@ export default function ActivityMapCard({
   currentTimeFormatted, currentLabel, isFreeCamera = false, onEnterFreeMode, onRecenterCamera,
 }) {
   const { colors, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const mapRef = useRef(null);
   const lastCamUpdateRef = useRef(0);
@@ -104,14 +106,14 @@ export default function ActivityMapCard({
             title={`Position à ${currentTimeFormatted}`}
             description={currentLabel}
           >
-            <View style={[styles.puckHalo, { backgroundColor: activeHaloColor }]}>
+            <View style={[styles.puckHalo, { backgroundColor: activeHaloColor, borderColor: colors.gold || colors.primary }]}>
               <View style={[styles.puckCore, { backgroundColor: colors.primary }]} />
             </View>
           </Marker>
         )}
       </MapView>
 
-      <View pointerEvents="box-none" style={styles.gpsFloatingWrap}>
+      <View pointerEvents="box-none" style={[styles.gpsFloatingWrap, { bottom: Math.max(12, insets.bottom + 4) + 266 }]}>
         <Pressable
           onPress={handleRecenter}
           accessible={true} accessibilityRole="button"
@@ -125,8 +127,8 @@ export default function ActivityMapCard({
             style={[
               styles.gpsBtn,
               {
-                borderColor: isFreeCamera ? colors.primary : colors.separator,
-                backgroundColor: isFreeCamera ? colors.primary : colors.blurBg,
+                borderColor: isFreeCamera ? colors.primary : (colors.glassBorder || colors.separator),
+                backgroundColor: isFreeCamera ? colors.primary : (colors.glassBg || colors.blurBg),
               },
             ]}
           >
@@ -144,12 +146,12 @@ export default function ActivityMapCard({
 const styles = StyleSheet.create({
   mapContainer: { flex: 1, width: '100%', height: '100%', position: 'relative' },
   map: { flex: 1, width: '100%', height: '100%' },
-  puckHalo: { width: 30, height: 30, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
+  puckHalo: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, justifyContent: 'center', alignItems: 'center' },
   puckCore: { width: 14, height: 14, borderRadius: 7, borderWidth: 2.5, borderColor: '#FFFFFF' },
-  gpsFloatingWrap: { position: 'absolute', right: 14, bottom: 208, zIndex: 15 },
+  gpsFloatingWrap: { position: 'absolute', right: 14, zIndex: 15 },
   gpsBtn: {
     minHeight: 44, paddingHorizontal: 14, borderRadius: radius.pill, borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', gap: 6, overflow: 'hidden',
+    borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 6, overflow: 'hidden',
   },
   gpsBtnText: { fontSize: 13, fontWeight: '700', letterSpacing: -0.2 },
 });

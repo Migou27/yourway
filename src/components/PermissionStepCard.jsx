@@ -19,7 +19,7 @@ export default function PermissionStepCard({
     <View
       style={[
         styles.card,
-        { backgroundColor: colors.card, borderColor: colors.separator },
+        { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator },
       ]}
     >
       <View style={styles.topRow}>
@@ -85,12 +85,12 @@ export default function PermissionStepCard({
         <Ionicons
           name={isGranted ? 'checkmark-circle' : 'shield-checkmark-outline'}
           size={18}
-          color={isGranted ? colors.success : '#FFFFFF'}
+          color={isGranted ? colors.success : (colors.onPrimary || '#FFFFFF')}
         />
         <Text
           style={[
             styles.actionButtonText,
-            { color: isGranted ? colors.text : '#FFFFFF' },
+            { color: isGranted ? colors.text : (colors.onPrimary || '#FFFFFF') },
           ]}
         >
           {actionLabel}
@@ -102,10 +102,10 @@ export default function PermissionStepCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 16,
+    borderRadius: 18,
     borderCurve: 'continuous',
     padding: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     marginBottom: 12,
   },
   topRow: {

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, Switch, Alert, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+import { typography } from '../theme/tokens';
 import TransitRoutePickerModal from './TransitRoutePickerModal';
 import { triggerLightHaptic, triggerWarningHaptic } from '../utils/haptics';
 
@@ -37,7 +38,7 @@ export default function FavoriteTransitManager({
   };
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.card }]}>
+    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
       <View style={styles.headerRow}>
         <View style={styles.titleWrap}>
           <View style={[styles.iconBox, { backgroundColor: colors.primaryLight }]}>
@@ -132,12 +133,12 @@ export default function FavoriteTransitManager({
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 18, borderCurve: 'continuous', padding: 16, marginBottom: 16 },
+  card: { borderRadius: 18, borderCurve: 'continuous', borderWidth: 1, padding: 16, marginBottom: 16 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 },
   titleWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   iconBox: { width: 40, height: 40, borderRadius: 12, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
   titleTextWrap: { flex: 1 },
-  cardTitle: { fontSize: 16, fontWeight: '700', letterSpacing: -0.3 },
+  cardTitle: { ...typography.headline },
   cardSubtitle: { fontSize: 12, marginTop: 2 },
   addBtn: { minHeight: 44, minWidth: 44, paddingHorizontal: 14, borderRadius: 22, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 5 },
   addBtnText: { fontSize: 13, fontWeight: '700' },

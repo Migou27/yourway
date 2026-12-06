@@ -4,9 +4,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../src/context/ThemeContext';
+import TopographicBackdrop from '../src/components/TopographicBackdrop';
 import AppBrandMark from '../src/components/AppBrandMark';
 import { useTracking } from '../src/context/TrackingContext';
 import PermissionStepCard from '../src/components/PermissionStepCard';
+import { typography } from '../src/theme/tokens';
 import { startBackgroundLocationTracking, checkLocationPermissionsStatus } from '../src/services/locationTask';
 import { requestNotificationPermissions, getNotificationPermissionStatus } from '../src/services/notificationService';
 import { triggerLightHaptic, triggerSuccessHaptic } from '../src/utils/haptics';
@@ -54,6 +56,7 @@ export default function OnboardingScreen() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
+      <TopographicBackdrop />
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.heroHeader}>
           <View style={styles.brandWrap}><AppBrandMark size={58} /></View>
@@ -63,7 +66,7 @@ export default function OnboardingScreen() {
           </Text>
         </View>
 
-        <View style={[styles.privacyBanner, { backgroundColor: colors.card, borderColor: colors.separator }]}>
+        <View style={[styles.privacyBanner, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
           <View style={styles.privacyRow}>
             <Ionicons name="phone-portrait-outline" size={20} color={colors.primary} />
             <Text style={[styles.privacyText, { color: colors.text }]}>Utilisable immédiatement, sans création de compte obligatoire.</Text>
@@ -97,8 +100,8 @@ export default function OnboardingScreen() {
           accessible={true} accessibilityRole="button" accessibilityLabel="Continuer vers YourWay" testID="onboarding-continue-btn"
           style={({ pressed }) => [styles.primaryButton, { backgroundColor: colors.primary, opacity: pressed ? 0.75 : 1 }]}
         >
-          <Text style={styles.primaryButtonText}>Continuer vers YourWay</Text>
-          <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+          <Text style={[styles.primaryButtonText, { color: colors.onPrimary || '#FFFFFF' }]}>Continuer vers YourWay</Text>
+          <Ionicons name="arrow-forward" size={18} color={colors.onPrimary || '#FFFFFF'} />
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -110,9 +113,9 @@ const styles = StyleSheet.create({
   scrollContent: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 32 },
   heroHeader: { marginBottom: 18 },
   brandWrap: { marginBottom: 14 },
-  largeTitle: { fontSize: 30, fontWeight: '700', letterSpacing: -0.4 },
+  largeTitle: { ...typography.largeTitle, fontSize: 30 },
   subtitle: { fontSize: 15, lineHeight: 22, marginTop: 6 },
-  privacyBanner: { borderRadius: 16, borderCurve: 'continuous', padding: 14, borderWidth: StyleSheet.hairlineWidth, gap: 10, marginBottom: 20 },
+  privacyBanner: { borderRadius: 18, borderCurve: 'continuous', padding: 14, borderWidth: 1, gap: 10, marginBottom: 20 },
   privacyRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   privacyText: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: '500' },
   sectionHeader: { fontSize: 13, fontWeight: '500', letterSpacing: 0.4, marginBottom: 10, marginLeft: 4 },

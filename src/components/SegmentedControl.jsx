@@ -13,7 +13,7 @@ export default function SegmentedControl({ options = [], selectedKey, onSelect, 
 
   return (
     <View
-      style={[styles.bar, { backgroundColor: colors.surfaceSecondary }]}
+      style={[styles.bar, { backgroundColor: colors.surfaceSecondary, borderColor: colors.glassBorder || colors.separator }]}
       accessible={true}
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
@@ -52,7 +52,7 @@ export default function SegmentedControl({ options = [], selectedKey, onSelect, 
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', borderRadius: radius.md, borderCurve: 'continuous', padding: 3, gap: 3 },
+  bar: { flexDirection: 'row', borderRadius: radius.md, borderCurve: 'continuous', borderWidth: 1, padding: 3, gap: 3 },
   btn: {
     flex: 1, minHeight: 44, borderRadius: radius.sm, borderCurve: 'continuous',
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 6,

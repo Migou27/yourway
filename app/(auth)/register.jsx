@@ -4,8 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/context/ThemeContext';
+import TopographicBackdrop from '../../src/components/TopographicBackdrop';
 import AppBrandMark from '../../src/components/AppBrandMark';
 import { useAuth } from '../../src/context/AuthContext';
+import { typography } from '../../src/theme/tokens';
 import { triggerLightHaptic, triggerSuccessHaptic } from '../../src/utils/haptics';
 
 export default function RegisterScreen() {
@@ -43,6 +45,7 @@ export default function RegisterScreen() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
+      <TopographicBackdrop />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
           <Pressable
@@ -60,7 +63,7 @@ export default function RegisterScreen() {
             Vos déplacements sont chiffrés sur votre iPhone avant toute sauvegarde : vous seul pouvez les consulter.
           </Text>
 
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.separator }]}>
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
             {Boolean(errorMsg) && (
               <View style={[styles.errorBox, { backgroundColor: colors.dangerLight }]} accessible={true} accessibilityRole="alert">
                 <Text style={[styles.errorText, { color: colors.danger }]}>{errorMsg}</Text>
@@ -125,7 +128,7 @@ export default function RegisterScreen() {
               accessible={true} accessibilityRole="button" accessibilityLabel="Valider la création du compte" testID="register-submit-button"
               style={({ pressed }) => [styles.primaryButton, { backgroundColor: colors.primary, opacity: pressed || isAuthLoading ? 0.75 : 1 }]}
             >
-              <Text style={styles.primaryButtonText}>{isAuthLoading ? 'Création...' : 'Créer mon compte'}</Text>
+              <Text style={[styles.primaryButtonText, { color: colors.onPrimary || '#FFFFFF' }]}>{isAuthLoading ? 'Création...' : 'Créer mon compte'}</Text>
             </Pressable>
           </View>
         </ScrollView>
@@ -141,9 +144,9 @@ const styles = StyleSheet.create({
   backButton: { minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginBottom: 10 },
   backText: { fontSize: 16, fontWeight: '600', marginLeft: 4 },
   brandWrap: { marginBottom: 12 },
-  title: { fontSize: 28, fontWeight: '800', marginBottom: 6, letterSpacing: -0.4 },
+  title: { ...typography.largeTitle, fontSize: 28, marginBottom: 6 },
   subtitle: { fontSize: 14, lineHeight: 20, marginBottom: 20 },
-  card: { borderRadius: 18, borderCurve: 'continuous', padding: 18, borderWidth: StyleSheet.hairlineWidth },
+  card: { borderRadius: 20, borderCurve: 'continuous', padding: 18, borderWidth: 1 },
   errorBox: { padding: 12, borderRadius: 10, marginBottom: 14 },
   errorText: { fontSize: 13, fontWeight: '600' },
   inputLabel: { fontSize: 13, fontWeight: '600', marginBottom: 6 },

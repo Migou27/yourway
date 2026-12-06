@@ -3,18 +3,12 @@ import { View, Text, Pressable, ActivityIndicator, AccessibilityInfo, StyleSheet
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { getCloudSyncStatus } from '../services/trackingSync';
+import { typography } from '../theme/tokens';
 import { triggerSelectionHaptic, triggerSuccessHaptic, triggerWarningHaptic } from '../utils/haptics';
 
 export default function CloudAccountSection({
-  user,
-  isAuthenticated,
-  onNavigateLogin,
-  onNavigateRegister,
-  onSignInDemo,
-  onSyncNow,
-  onRestoreBackup,
-  onLogout,
-  onDeleteAccount,
+  user, isAuthenticated, onNavigateLogin, onNavigateRegister,
+  onSignInDemo, onSyncNow, onRestoreBackup, onLogout, onDeleteAccount,
 }) {
   const { colors } = useTheme();
   const [syncMessage, setSyncMessage] = useState('');
@@ -69,7 +63,7 @@ export default function CloudAccountSection({
         <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">
           COMPTE & SAUVEGARDE
         </Text>
-        <View style={[styles.card, { backgroundColor: colors.card }]}>
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
           <View style={styles.topRow}>
             <View style={[styles.iconBadge, { backgroundColor: colors.primaryLight }]}>
               <Ionicons name="lock-closed-outline" size={22} color={colors.primary} />
@@ -120,10 +114,10 @@ export default function CloudAccountSection({
       <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">
         MON COMPTE
       </Text>
-      <View style={[styles.card, { backgroundColor: colors.card }]}>
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.goldBorder || colors.glassBorder || colors.separator }]}>
         <View style={styles.profileRow}>
-          <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-            <Text style={[styles.avatarText, { color: colors.onPrimary || '#FFFFFF' }]}>{(user?.fullName || 'Y')[0].toUpperCase()}</Text>
+          <View style={[styles.avatar, { backgroundColor: colors.primaryLight, borderColor: colors.gold || colors.primary }]}>
+            <Text style={[styles.avatarText, { color: colors.text }]}>{(user?.fullName || 'Y')[0].toUpperCase()}</Text>
           </View>
           <View style={styles.infoCol}>
             <Text style={[styles.title, { color: colors.text }]}>{user?.fullName || 'Utilisateur YourWay'}</Text>
@@ -132,8 +126,8 @@ export default function CloudAccountSection({
               {syncMeta.pendingCount > 0 ? `${syncMeta.pendingCount} en attente · ` : ''}Sauvegarde chiffrée active · Accès complet
             </Text>
           </View>
-          <View style={[styles.badge, { backgroundColor: colors.walkLight || colors.successLight }]}>
-            <Text style={[styles.badgeText, { color: colors.walk || colors.successText }]}>{user?.isDemo ? 'DÉMO' : 'PROTÉGÉ'}</Text>
+          <View style={[styles.badge, { backgroundColor: colors.goldLight || colors.successLight, borderColor: colors.goldBorder || colors.separator }]}>
+            <Text style={[styles.badgeText, { color: colors.gold || colors.successText }]}>{user?.isDemo ? 'DÉMO' : 'PROTÉGÉ'}</Text>
           </View>
         </View>
 
@@ -174,18 +168,18 @@ export default function CloudAccountSection({
 const styles = StyleSheet.create({
   sectionWrap: { marginBottom: 22 },
   sectionHeader: { fontSize: 12, fontWeight: '600', letterSpacing: 0.6, marginBottom: 8, marginLeft: 4 },
-  card: { borderRadius: 18, borderCurve: 'continuous', padding: 16 },
+  card: { borderRadius: 18, borderCurve: 'continuous', borderWidth: 1, padding: 16 },
   topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconBadge: { width: 44, height: 44, borderRadius: 12, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
-  avatar: { width: 48, height: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center' },
-  avatarText: { color: '#FFFFFF', fontSize: 19, fontWeight: '700' },
+  avatar: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, justifyContent: 'center', alignItems: 'center' },
+  avatarText: { ...typography.headline, fontSize: 19 },
   infoCol: { flex: 1 },
-  title: { fontSize: 17, fontWeight: '600', letterSpacing: -0.3 },
+  title: { ...typography.headline, fontSize: 17 },
   subtitle: { fontSize: 13, lineHeight: 18, marginTop: 2 },
   vaultMeta: { fontSize: 11, marginTop: 3, fontVariant: ['tabular-nums'] },
-  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, borderCurve: 'continuous' },
-  badgeText: { fontSize: 11, fontWeight: '700' },
+  badge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
+  badgeText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
   btnGroup: { marginTop: 14, gap: 10 },
   primaryBtn: { minHeight: 46, borderRadius: 12, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   primaryBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },

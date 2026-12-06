@@ -17,7 +17,7 @@ export default function HomeConfigSummary({ todaySchedule, activeZonesCount, onN
         accessibilityLabel={`Modifier la plage horaire du jour ${scheduleValue}`}
         style={({ pressed }) => [
           styles.tile,
-          { backgroundColor: pressed ? colors.surfaceSecondary : colors.card },
+          { backgroundColor: pressed ? colors.surfaceSecondary : colors.card, borderColor: colors.glassBorder || colors.separator },
         ]}
       >
         <View style={styles.tileTop}>
@@ -36,7 +36,7 @@ export default function HomeConfigSummary({ todaySchedule, activeZonesCount, onN
         accessibilityLabel={`Gérer les ${activeZonesCount} zones privées`}
         style={({ pressed }) => [
           styles.tile,
-          { backgroundColor: pressed ? colors.surfaceSecondary : colors.card },
+          { backgroundColor: pressed ? colors.surfaceSecondary : colors.card, borderColor: colors.glassBorder || colors.separator },
         ]}
       >
         <View style={styles.tileTop}>
@@ -56,9 +56,9 @@ export default function HomeConfigSummary({ todaySchedule, activeZonesCount, onN
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.md },
-  tile: { flex: 1, minHeight: 106, padding: 14, borderRadius: radius.lg, borderCurve: 'continuous', justifyContent: 'space-between' },
+  tile: { flex: 1, minHeight: 106, padding: 14, borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, justifyContent: 'space-between' },
   tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sm },
   iconBox: { width: 34, height: 34, borderRadius: radius.sm, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
-  tileValue: { fontSize: 16, fontWeight: '700', ...typography.tabular, letterSpacing: -0.3 },
+  tileValue: { ...typography.headline, ...typography.tabular },
   tileLabel: { fontSize: 12, marginTop: 2 },
 });

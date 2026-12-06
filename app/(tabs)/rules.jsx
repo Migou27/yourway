@@ -3,6 +3,7 @@ import { Text, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import ScreenStateWrapper from '../../src/components/ScreenStateWrapper';
+import TopographicBackdrop from '../../src/components/TopographicBackdrop';
 import SegmentedControl from '../../src/components/SegmentedControl';
 import WeeklyScheduleCard from '../../src/components/WeeklyScheduleCard';
 import ExclusionZoneManager from '../../src/components/ExclusionZoneManager';
@@ -10,7 +11,7 @@ import FavoriteTransitManager from '../../src/components/FavoriteTransitManager'
 import { useTheme } from '../../src/context/ThemeContext';
 import { useAuth } from '../../src/context/AuthContext';
 import { useExclusionZones } from '../../src/hooks/useExclusionZones';
-import { spacing, typography } from '../../src/theme/tokens';
+import { spacing, typography, FLOATING_TAB_BAR_OFFSET } from '../../src/theme/tokens';
 
 const RULE_TABS = [
   { key: 'hours', label: 'Horaires', icon: 'time-outline' },
@@ -69,6 +70,7 @@ export default function RulesScreen({
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
+      <TopographicBackdrop />
       <ScreenStateWrapper
         isLoading={isLoading} isError={isError} isEmpty={isEmpty} isOffline={isOffline}
         errorMessage={error || undefined} emptyMessage="Aucune règle configurée." onRetry={refetch}
@@ -128,7 +130,7 @@ export default function RulesScreen({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
-  scrollContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl },
+  scrollContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: FLOATING_TAB_BAR_OFFSET },
   largeTitle: { ...typography.largeTitle, marginBottom: spacing.md },
   subtitle: { fontSize: 14, lineHeight: 20, marginTop: spacing.md, marginBottom: spacing.lg },
 });

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, Pressable, Switch, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
+import { typography } from '../theme/tokens';
 import { DEFAULT_WEEKLY_SCHEDULE } from '../services/localStorageService';
 import TimePickerModal from './TimePickerModal';
 import { triggerSelectionHaptic, triggerLightHaptic, triggerSuccessHaptic } from '../utils/haptics';
@@ -48,7 +49,7 @@ export default function WeeklyScheduleCard({ schedule, onSaveGenericSchedule, on
     <View style={styles.sectionWrap}>
       <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">PLAGE HORAIRE GÉNÉRIQUE (SEMAINE)</Text>
 
-      <View style={[styles.card, { backgroundColor: colors.card }]}>
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
         <View style={styles.titleRow}>
           <Ionicons name="time-outline" size={20} color={colors.primary} />
           <Text style={[styles.cardTitle, { color: colors.text }]} accessibilityRole="header">Plage horaire de suivi</Text>
@@ -98,14 +99,14 @@ export default function WeeklyScheduleCard({ schedule, onSaveGenericSchedule, on
 
       <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">PERSONNALISATION PAR JOUR DE LA SEMAINE</Text>
 
-      <View style={[styles.card, { backgroundColor: colors.card }]}>
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
         <View style={styles.daysBar}>
           {ORDERED_DAYS.map((dayKey) => {
             const d = daysMap[dayKey] || DEFAULT_WEEKLY_SCHEDULE.days[dayKey];
             const isSelected = selectedDayKey === dayKey;
             return (
               <Pressable key={dayKey} onPress={() => { triggerSelectionHaptic(); setSelectedDayKey(dayKey); }} accessible={true} accessibilityRole="button" accessibilityState={{ selected: isSelected }} accessibilityLabel={`Configurer ${d.label}`} style={[styles.dayPill, { backgroundColor: isSelected ? colors.primary : colors.background, borderColor: d.enabled ? colors.primary : colors.separator }]}>
-                <Text style={[styles.dayPillText, { color: isSelected ? '#FFFFFF' : d.enabled ? colors.text : colors.textMuted }]}>{d.short}</Text>
+                <Text style={[styles.dayPillText, { color: isSelected ? (colors.onPrimary || '#FFFFFF') : d.enabled ? colors.text : colors.textMuted }]}>{d.short}</Text>
                 <View style={[styles.dayDot, { backgroundColor: d.enabled ? (colors.walk || colors.success) : colors.textMuted }]} />
               </Pressable>
             );
@@ -158,9 +159,9 @@ export default function WeeklyScheduleCard({ schedule, onSaveGenericSchedule, on
 const styles = StyleSheet.create({
   sectionWrap: { marginBottom: 8 },
   sectionHeader: { fontSize: 12, fontWeight: '600', letterSpacing: 0.6, marginBottom: 8, marginLeft: 4 },
-  card: { borderRadius: 18, borderCurve: 'continuous', padding: 16, marginBottom: 20 },
+  card: { borderRadius: 18, borderCurve: 'continuous', borderWidth: 1, padding: 16, marginBottom: 20 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  cardTitle: { fontSize: 17, fontWeight: '600', letterSpacing: -0.3 },
+  cardTitle: { ...typography.headline, fontSize: 17 },
   inputsRow: { flexDirection: 'row', gap: 12, marginBottom: 12 },
   fieldCol: { flex: 1 },
   fieldLabel: { fontSize: 12, fontWeight: '600', marginBottom: 6 },

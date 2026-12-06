@@ -4,13 +4,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import ScreenStateWrapper from '../../src/components/ScreenStateWrapper';
+import TopographicBackdrop from '../../src/components/TopographicBackdrop';
 import AppBrandMark from '../../src/components/AppBrandMark';
 import HomeMiniMapCard from '../../src/components/HomeMiniMapCard';
 import HomeConfigSummary from '../../src/components/HomeConfigSummary';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useI18n } from '../../src/context/I18nContext';
 import { useDailyActivity } from '../../src/hooks/useDailyActivity';
-import { spacing, radius, typography } from '../../src/theme/tokens';
+import { spacing, radius, typography, FLOATING_TAB_BAR_OFFSET } from '../../src/theme/tokens';
 import { triggerLightHaptic } from '../../src/utils/haptics';
 
 export default function HomeScreen({ isLoading: propLoading, isError: propError, isEmpty: propEmpty, isOffline: propOffline }) {
@@ -40,6 +41,7 @@ export default function HomeScreen({ isLoading: propLoading, isError: propError,
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
+      <TopographicBackdrop />
       <ScreenStateWrapper
         isLoading={isLoading} isError={isError} isEmpty={isEmpty} isOffline={isOffline}
         errorMessage={error || undefined}
@@ -84,7 +86,7 @@ export default function HomeScreen({ isLoading: propLoading, isError: propError,
             onOpenReplay={() => router.push('/(tabs)/activity')}
           />
 
-          <View style={[styles.metricsCard, { backgroundColor: colors.card }]}>
+          <View style={[styles.metricsCard, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
             <View style={[styles.walkingHeroRow, { borderBottomColor: colors.separator }]}>
               <View style={styles.walkingHeroLeft}>
                 <View style={[styles.walkIconBox, { backgroundColor: colors.walkLight || colors.primaryLight }]}>
@@ -130,13 +132,13 @@ export default function HomeScreen({ isLoading: propLoading, isError: propError,
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   flexOne: { flex: 1 },
-  scrollContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
+  scrollContent: { paddingHorizontal: spacing.lg, paddingBottom: FLOATING_TAB_BAR_OFFSET, gap: spacing.md },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.xs },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  largeTitle: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6 },
+  largeTitle: { ...typography.largeTitle },
   trackingToggleBtn: { minHeight: 44, paddingHorizontal: 14, borderRadius: radius.pill, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: 6 },
   trackingToggleText: { fontSize: 14, fontWeight: '600' },
-  metricsCard: { borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden' },
+  metricsCard: { borderRadius: radius.xl, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden' },
   walkingHeroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, gap: spacing.sm },
   walkingHeroLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1 },
   walkIconBox: { width: 42, height: 42, borderRadius: radius.md, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
@@ -146,6 +148,6 @@ const styles = StyleSheet.create({
   secondaryMetricsRow: { flexDirection: 'row', paddingVertical: 14 },
   metricCol: { flex: 1, alignItems: 'center', paddingHorizontal: 6 },
   metricDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth },
-  metricValue: { fontSize: 17, fontWeight: '700', ...typography.tabular, letterSpacing: -0.3 },
+  metricValue: { ...typography.metricValue },
   metricLabel: { fontSize: 11, marginTop: 3, textAlign: 'center' },
 });

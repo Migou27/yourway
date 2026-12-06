@@ -70,7 +70,7 @@ export default function ExclusionZoneManager({ zones = [], currentLocation, onAd
       </Pressable>
 
       {showQuickForm && (
-        <View style={[styles.card, { backgroundColor: colors.card }]}>
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
           <TextInput
             style={[styles.input, { backgroundColor: colors.background, color: colors.text, borderColor: colors.separator }]}
             value={zoneName} onChangeText={setZoneName}
@@ -108,7 +108,7 @@ export default function ExclusionZoneManager({ zones = [], currentLocation, onAd
         </View>
       )}
 
-      <View style={[styles.mapCard, { backgroundColor: colors.card }]}>
+      <View style={[styles.mapCard, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
         <MapView
           ref={mapRef} style={styles.map} showsUserLocation={true} userInterfaceStyle={isDark ? 'dark' : 'light'}
           initialRegion={{ latitude: currentLocation.latitude, longitude: currentLocation.longitude, latitudeDelta: 0.03, longitudeDelta: 0.03 }}
@@ -123,7 +123,7 @@ export default function ExclusionZoneManager({ zones = [], currentLocation, onAd
       </View>
 
       <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">ZONES ACTIVES ({zones.length})</Text>
-      <View style={[styles.groupedList, { backgroundColor: colors.card }]}>
+      <View style={[styles.groupedList, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
         {zones.length === 0 ? (
           <Text style={[styles.emptyText, { color: colors.textSecondary }]}>Aucune zone privée pour le moment. Touchez « Ajouter une zone privée » ci-dessus.</Text>
         ) : (
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
   primaryCtaText: { fontSize: 16, fontWeight: '700' },
   quickToggleBtn: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginBottom: spacing.sm },
   quickToggleText: { fontSize: 13, fontWeight: '600' },
-  card: { borderRadius: radius.lg, borderCurve: 'continuous', padding: spacing.lg, marginBottom: spacing.lg, gap: spacing.md },
+  card: { borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, padding: spacing.lg, marginBottom: spacing.lg, gap: spacing.md },
   input: { minHeight: 44, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.sm, borderCurve: 'continuous', paddingHorizontal: spacing.md, fontSize: 15 },
   presetRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   presetChip: { minHeight: 44, paddingHorizontal: 14, borderRadius: radius.sm, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', alignItems: 'center' },
@@ -177,10 +177,10 @@ const styles = StyleSheet.create({
   radiusInput: { flex: 1, minHeight: 44, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.sm, paddingHorizontal: spacing.md, fontSize: 15, ...typography.tabular },
   secondarySaveBtn: { minHeight: 44, borderRadius: radius.sm, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
   secondarySaveText: { fontSize: 15, fontWeight: '700', ...typography.tabular },
-  mapCard: { height: 190, borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden', marginBottom: spacing.xl },
+  mapCard: { height: 190, borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden', marginBottom: spacing.xl },
   map: { flex: 1 },
   sectionHeader: { ...typography.sectionHeader, marginBottom: spacing.sm, marginLeft: spacing.xs },
-  groupedList: { borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden', marginBottom: spacing.xl },
+  groupedList: { borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden', marginBottom: spacing.xl },
   emptyText: { padding: spacing.lg, fontSize: 14, lineHeight: 20, textAlign: 'center' },
   zoneRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: spacing.sm, gap: spacing.md },
   zoneBadge: { width: 36, height: 36, borderRadius: radius.sm, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },

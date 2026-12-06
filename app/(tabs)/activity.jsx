@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -14,6 +14,7 @@ import { useTracking } from '../../src/context/TrackingContext';
 import { useDailyActivity } from '../../src/hooks/useDailyActivity';
 import { prepareTrajectory, computeReplayFrame } from '../../src/utils/replayEngine';
 import { exportAndShareTrip } from '../../src/services/tripExportService';
+import { typography } from '../../src/theme/tokens';
 import { triggerSelectionHaptic, triggerLightHaptic } from '../../src/utils/haptics';
 
 const PERIOD_OPTIONS = [
@@ -25,6 +26,7 @@ const SPEED_OPTIONS = [1, 2, 4];
 
 export default function ActivityScreen({ isLoading: propLoading, isError: propError, isEmpty: propEmpty, isOffline: propOffline }) {
   const { colors, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const { isAuthenticated } = useAuth();
   const { loadMockData } = useTracking();
   const router = useRouter();
@@ -104,7 +106,7 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
           />
 
           <SafeAreaView pointerEvents="box-none" style={styles.topOverlaySafe} edges={['top']}>
-            <BlurView intensity={80} tint={isDark ? 'dark' : 'light'} style={[styles.topFloatingMenu, { borderColor: colors.separator, backgroundColor: colors.blurBg }]}>
+            <BlurView intensity={80} tint={isDark ? 'dark' : 'light'} style={[styles.topFloatingMenu, { borderColor: colors.glassBorder || colors.separator, backgroundColor: colors.glassBg || colors.blurBg }]}>
               <View style={styles.headerRow}>
                 <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Mon activité</Text>
                 <Pressable
@@ -142,7 +144,7 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
                         accessible={true} accessibilityRole="button" accessibilityState={{ selected: isSelected }} accessibilityLabel={`Sélectionner le jour ${label}`}
                         style={[styles.dayChip, { backgroundColor: isSelected ? colors.primary : colors.surfaceSecondary, borderColor: colors.separator }]}
                       >
-                        <Text style={[styles.dayChipText, { color: isSelected ? '#FFFFFF' : colors.text }]}>{label}</Text>
+                        <Text style={[styles.dayChipText, { color: isSelected ? (colors.onPrimary || '#FFFFFF') : colors.text }]}>{label}</Text>
                       </Pressable>
                     );
                   })}
@@ -151,7 +153,7 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
             </BlurView>
           </SafeAreaView>
 
-          <View pointerEvents="box-none" style={styles.bottomFloatingWrap}>
+          <View pointerEvents="box-none" style={[styles.bottomFloatingWrap, { bottom: Math.max(12, insets.bottom + 4) + 74 }]}>
             <HeroPathScrubber
               progress={progress} onSeek={(ratio) => { if (isPlaying) setIsPlaying(false); setProgress(ratio); }}
               isPlaying={isPlaying} onTogglePlay={() => { if (isPlaying) setIsPlaying(false); else { if (progress >= 0.99) setProgress(0); setIsPlaying(true); } }}
@@ -172,16 +174,12 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   mapStage: { flex: 1, width: '100%', height: '100%', position: 'relative' },
   topOverlaySafe: { position: 'absolute', top: 0, left: 12, right: 12, zIndex: 10 },
-  topFloatingMenu: { marginTop: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 22, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', gap: 8 },
+  topFloatingMenu: { marginTop: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 22, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden', gap: 8 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   exportBtn: { minWidth: 44, minHeight: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
-  title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.4 },
-  segmentedControl: { flexDirection: 'row', borderRadius: 12, borderCurve: 'continuous', padding: 3 },
-  segmentButton: { flex: 1, minHeight: 44, borderRadius: 9, borderCurve: 'continuous', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 },
-  segmentText: { fontSize: 14 },
+  title: { ...typography.title },
   daysRow: { gap: 8, paddingTop: 2 },
   dayChip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', alignItems: 'center' },
   dayChipText: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  bottomFloatingWrap: { position: 'absolute', left: 12, right: 12, bottom: 12, zIndex: 10 },
+  bottomFloatingWrap: { position: 'absolute', left: 12, right: 12, zIndex: 10 },
 });

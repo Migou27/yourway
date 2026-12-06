@@ -110,6 +110,18 @@ jest.mock('expo-router', () => ({
   Tabs: { Screen: () => null },
 }));
 
+jest.mock('@expo-google-fonts/outfit', () => ({
+  useFonts: () => [true],
+  Outfit_600SemiBold: 'Outfit_600SemiBold',
+  Outfit_700Bold: 'Outfit_700Bold',
+  Outfit_800ExtraBold: 'Outfit_800ExtraBold',
+}));
+
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: { expoConfig: { version: '1.0.0' } },
+}));
+
 jest.mock('expo-task-manager', () => ({
   defineTask: jest.fn(),
   isTaskRegisteredAsync: jest.fn(() => Promise.resolve(false)),

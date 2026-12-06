@@ -4,9 +4,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/context/ThemeContext';
+import TopographicBackdrop from '../../src/components/TopographicBackdrop';
 import AppBrandMark from '../../src/components/AppBrandMark';
 import { useAuth } from '../../src/context/AuthContext';
 import { useTracking } from '../../src/context/TrackingContext';
+import { typography } from '../../src/theme/tokens';
 import { triggerLightHaptic, triggerSuccessHaptic } from '../../src/utils/haptics';
 
 export default function LoginScreen() {
@@ -45,6 +47,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
+      <TopographicBackdrop />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
           <Pressable
@@ -63,7 +66,7 @@ export default function LoginScreen() {
             </Text>
           </View>
 
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.separator }]}>
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
             {Boolean(errorMsg) && (
               <View style={[styles.errorBox, { backgroundColor: colors.dangerLight }]} accessible={true} accessibilityRole="alert">
                 <Text style={[styles.errorText, { color: colors.danger }]}>{errorMsg}</Text>
@@ -116,7 +119,7 @@ export default function LoginScreen() {
               accessible={true} accessibilityRole="button" accessibilityLabel="Se connecter à YourWay" testID="login-submit-button"
               style={({ pressed }) => [styles.primaryButton, { backgroundColor: colors.primary, opacity: pressed || isAuthLoading ? 0.75 : 1 }]}
             >
-              <Text style={styles.primaryButtonText}>{isAuthLoading ? 'Connexion...' : 'Se connecter'}</Text>
+              <Text style={[styles.primaryButtonText, { color: colors.onPrimary || '#FFFFFF' }]}>{isAuthLoading ? 'Connexion...' : 'Se connecter'}</Text>
             </Pressable>
 
             <View style={styles.dividerRow}>
@@ -157,9 +160,9 @@ const styles = StyleSheet.create({
   closeBtn: { minWidth: 44, minHeight: 44, alignSelf: 'flex-end', justifyContent: 'center', alignItems: 'center' },
   headerSection: { alignItems: 'center', marginBottom: 22 },
   brandWrap: { marginBottom: 14 },
-  appTitle: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
+  appTitle: { ...typography.largeTitle, fontSize: 28 },
   appSubtitle: { fontSize: 14, textAlign: 'center', marginTop: 6, paddingHorizontal: 14, lineHeight: 20 },
-  card: { borderRadius: 18, borderCurve: 'continuous', padding: 18, borderWidth: StyleSheet.hairlineWidth },
+  card: { borderRadius: 20, borderCurve: 'continuous', padding: 18, borderWidth: 1 },
   errorBox: { padding: 12, borderRadius: 10, marginBottom: 14 },
   errorText: { fontSize: 13, fontWeight: '600' },
   inputLabel: { fontSize: 13, fontWeight: '600', marginBottom: 6 },

@@ -38,7 +38,7 @@ export default function HomeMiniMapCard({
 
   return (
     <View
-      style={[styles.cardContainer, { backgroundColor: colors.card }]}
+      style={[styles.cardContainer, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}
       accessible={true}
       accessibilityLabel="Mini-carte du tracé d’aujourd’hui"
     >
@@ -89,7 +89,7 @@ export default function HomeMiniMapCard({
         <BlurView
           intensity={80}
           tint={isDark ? 'dark' : 'light'}
-          style={[styles.floatingPill, { backgroundColor: colors.blurBg }]}
+          style={[styles.floatingPill, { backgroundColor: colors.glassBg || colors.blurBg, borderColor: colors.glassBorder || colors.separator }]}
         >
           <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
           <Text style={[styles.pillText, { color: colors.text }]} numberOfLines={1}>
@@ -121,13 +121,13 @@ export default function HomeMiniMapCard({
 }
 
 const styles = StyleSheet.create({
-  cardContainer: { borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden' },
+  cardContainer: { borderRadius: radius.xl, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden' },
   mapWrapper: { height: 248, width: '100%', position: 'relative' },
   map: { flex: 1 },
   floatingPill: {
     position: 'absolute', top: spacing.md, left: spacing.md, right: spacing.md,
     paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.pill,
-    borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', gap: spacing.sm, overflow: 'hidden',
+    borderCurve: 'continuous', borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, overflow: 'hidden',
   },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
   pillText: { fontSize: 13, fontWeight: '600', ...typography.tabular, flex: 1 },

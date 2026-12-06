@@ -3,12 +3,13 @@ import { View, Text, StyleSheet, ScrollView, Pressable, Switch, Alert } from 're
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import TopographicBackdrop from '../../src/components/TopographicBackdrop';
 import CloudAccountSection from '../../src/components/CloudAccountSection';
 import SegmentedControl from '../../src/components/SegmentedControl';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useAuth } from '../../src/context/AuthContext';
 import { useTracking } from '../../src/context/TrackingContext';
-import { spacing, radius, typography } from '../../src/theme/tokens';
+import { spacing, radius, typography, FLOATING_TAB_BAR_OFFSET } from '../../src/theme/tokens';
 import { sendLocalTrackingNotification } from '../../src/services/notificationService';
 import { triggerLightHaptic, triggerSelectionHaptic, triggerSuccessHaptic, triggerWarningHaptic } from '../../src/utils/haptics';
 
@@ -53,6 +54,7 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
+      <TopographicBackdrop />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <Text style={[styles.largeTitle, { color: colors.text }]} accessibilityRole="header">Paramètres</Text>
 
@@ -66,7 +68,7 @@ export default function SettingsScreen() {
         />
 
         <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">APPARENCE</Text>
-        <View style={[styles.groupedCard, { backgroundColor: colors.card }]}>
+        <View style={[styles.groupedCard, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
           <View style={styles.themeBlock}>
             <View style={styles.rowLeft}>
               <View style={[styles.iosBadge, { backgroundColor: colors.primary }]}>
@@ -88,7 +90,7 @@ export default function SettingsScreen() {
         </View>
 
         <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">AUTORISATIONS & NOTIFICATIONS</Text>
-        <View style={[styles.groupedCard, { backgroundColor: colors.card }]}>
+        <View style={[styles.groupedCard, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
           <View style={styles.row}>
             <View style={styles.rowLeft}>
               <View style={[styles.iosBadge, { backgroundColor: colors.warningBannerBg || colors.warning }]}>
@@ -124,7 +126,7 @@ export default function SettingsScreen() {
         </View>
 
         <Text style={[styles.sectionHeader, { color: colors.textSecondary }]} accessibilityRole="header">OUTILS DE DÉMONSTRATION</Text>
-        <View style={[styles.groupedCard, { backgroundColor: colors.card }]}>
+        <View style={[styles.groupedCard, { backgroundColor: colors.card, borderColor: colors.glassBorder || colors.separator }]}>
           <View style={styles.row}>
             <View style={styles.rowLeft}>
               <View style={[styles.iosBadge, { backgroundColor: colors.textSecondary }]}>
@@ -167,15 +169,12 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   flexOne: { flex: 1 },
-  scrollContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl },
+  scrollContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: FLOATING_TAB_BAR_OFFSET },
   largeTitle: { ...typography.largeTitle, marginBottom: spacing.lg },
   sectionHeader: { ...typography.sectionHeader, marginBottom: spacing.sm, marginLeft: spacing.xs },
-  groupedCard: { borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden', marginBottom: spacing.xl },
+  groupedCard: { borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden', marginBottom: spacing.xl },
   iosBadge: { width: 30, height: 30, borderRadius: 8, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
   themeBlock: { padding: spacing.lg, gap: spacing.md },
-  themeSegmented: { flexDirection: 'row', borderRadius: radius.md, borderCurve: 'continuous', padding: 3, gap: 3 },
-  themePill: { flex: 1, minHeight: 44, borderRadius: radius.sm, borderCurve: 'continuous', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
-  themePillText: { fontSize: 13, fontWeight: '600' },
   row: { minHeight: 56, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   rowLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, paddingRight: spacing.sm },
   rowTitle: { fontSize: 16, fontWeight: '500', letterSpacing: -0.3 },
