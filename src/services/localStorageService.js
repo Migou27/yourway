@@ -10,6 +10,7 @@ export const STORAGE_KEYS = {
   TRACKING_ENABLED: '@yourway_tracking_enabled_v2',
   NOTIFICATIONS_ENABLED: '@yourway_notifications_enabled_v1',
   PENDING_BREAK_REASON: '@yourway_pending_break_v1',
+  LAST_TRANSIT_NOTIFS: '@yourway_last_transit_notifs_v1',
 };
 
 export const DEFAULT_WEEKLY_SCHEDULE = {

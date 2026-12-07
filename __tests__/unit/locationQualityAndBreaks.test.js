@@ -4,8 +4,9 @@ import { validateRawGpsFix, isVoluntaryBreak, isTotalGpsLoss, sanitizeDailyTrips
 import { refineOrEstimatePoint, buildTrajectorySegments } from '../../src/utils/deadReckoning';
 import { prepareTrajectory } from '../../src/utils/replayEngine';
 import { matchAndApplyTransitRoute } from '../../src/utils/transitMatcher';
-import { estimateTheoreticalDurationMin } from '../../src/services/transitService';
+import { estimateTheoreticalDurationMin, FALLBACK_TRANSIT_LINES } from '../../src/services/transitService';
 import { processIncomingLocations } from '../../src/services/locationTask';
+import * as notificationService from '../../src/services/notificationService';
 import { STORAGE_KEYS } from '../../src/services/localStorageService';
 
 describe('Tests Unitaires — Train/TGV, Qualité GPS & Coupures Volontaires', () => {
@@ -160,5 +161,32 @@ describe('Tests Unitaires — Train/TGV, Qualité GPS & Coupures Volontaires', (
     const tooSlow = [{ latitude: 49.0912, longitude: 1.4785, accuracy: 15, timestamp: '2026-12-07T07:00:00.000Z' }];
     const lateArr = { latitude: 48.8763, longitude: 2.3254, accuracy: 15, timestamp: '2026-12-07T11:30:00.000Z' };
     expect(matchAndApplyTransitRoute(tooSlow, lateArr, [nomadRoute]).matched).toBe(false);
+  });
+
+  test('7. Transilien L (Saint-Lazare -> Nanterre Université) : 0 notif aux stations intermédiaires, 1 seule notif à l’arrivée finale', async () => {
+    const lineL = FALLBACK_TRANSIT_LINES.find((l) => l.code === 'L');
+    const notifSpy = jest.spyOn(notificationService, 'sendLocalTrackingNotification').mockResolvedValue();
+    await AsyncStorage.setItem(STORAGE_KEYS.TRACKING_ENABLED, 'true');
+    await AsyncStorage.setItem(STORAGE_KEYS.NOTIFICATIONS_ENABLED, 'true');
+    await AsyncStorage.setItem(STORAGE_KEYS.WEEKLY_SCHEDULE, JSON.stringify({ startHour: '00:00', endHour: '23:59', enabled: true }));
+    await AsyncStorage.setItem(STORAGE_KEYS.FAVORITE_ROUTES, JSON.stringify([{
+      id: 'fav-l', lineName: lineL.name, lineCode: 'L', lineMode: 'Train', enabled: true, distanceKm: 11, expectedDurationMin: 16,
+      fromStationName: lineL.stations[0].name, toStationName: lineL.stations[lineL.stations.length - 1].name, stations: lineL.stations,
+    }]));
+
+    // Passage par Saint-Lazare, Pont Cardinet, Clichy, Asnières, Bécon (intermédiaires) -> 0 notif
+    for (let i = 0; i < 5; i += 1) {
+      const st = lineL.stations[i];
+      await processIncomingLocations([{ coords: { latitude: st.latitude, longitude: st.longitude, accuracy: 15 }, timestamp: `2026-12-07T08:${String(40 + i * 2).padStart(2, '0')}:00.000Z` }]);
+    }
+    expect(notifSpy).toHaveBeenCalledTimes(0);
+
+    // Arrivée finale à Nanterre Université + marche sur le quai -> 1 seule notif au total
+    const nanterre = lineL.stations[lineL.stations.length - 1];
+    await processIncomingLocations([{ coords: { latitude: nanterre.latitude, longitude: nanterre.longitude, accuracy: 15 }, timestamp: '2026-12-07T08:56:00.000Z' }]);
+    await processIncomingLocations([{ coords: { latitude: nanterre.latitude + 0.0003, longitude: nanterre.longitude, accuracy: 15 }, timestamp: '2026-12-07T08:57:00.000Z' }]);
+    expect(notifSpy).toHaveBeenCalledTimes(1);
+    expect(notifSpy).toHaveBeenCalledWith('Trajet transport terminé', expect.stringContaining('Nanterre Université'), '/(tabs)/activity');
+    notifSpy.mockRestore();
   });
 });

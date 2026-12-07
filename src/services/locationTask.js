@@ -26,7 +26,7 @@ export {
 
 let foregroundTripListener = null;
 let lastSyncTriggerByReason = {};
-const notifiedCompletedTransits = new Set();
+const TRANSIT_NOTIF_COOLDOWN_MS = 90 * 60 * 1000;
 let processingQueue = Promise.resolve(null);
 
 export function setForegroundTripListener(listener) {
@@ -45,15 +45,17 @@ export function reportNativeMapLocation(coord) {
 
 async function processBatchInternal(rawLocations = []) {
   try {
-    const [scheduleRaw, zonesRaw, routesRaw, tripsRaw, trackingRaw, notifRaw, pendingBreakRaw] = await Promise.all([
+    const [scheduleRaw, zonesRaw, routesRaw, tripsRaw, trackingRaw, notifRaw, pendingBreakRaw, transitNotifsRaw] = await Promise.all([
       AsyncStorage.getItem(STORAGE_KEYS.WEEKLY_SCHEDULE), AsyncStorage.getItem(STORAGE_KEYS.EXCLUSION_ZONES),
       AsyncStorage.getItem(STORAGE_KEYS.FAVORITE_ROUTES), AsyncStorage.getItem(STORAGE_KEYS.DAILY_TRIPS_MAP),
       AsyncStorage.getItem(STORAGE_KEYS.TRACKING_ENABLED), AsyncStorage.getItem(STORAGE_KEYS.NOTIFICATIONS_ENABLED),
-      AsyncStorage.getItem(STORAGE_KEYS.PENDING_BREAK_REASON),
+      AsyncStorage.getItem(STORAGE_KEYS.PENDING_BREAK_REASON), AsyncStorage.getItem(STORAGE_KEYS.LAST_TRANSIT_NOTIFS),
     ]);
     if (trackingRaw === 'false') return null;
 
     const notificationsEnabled = notifRaw !== 'false';
+    const lastTransitNotifs = transitNotifsRaw ? JSON.parse(transitNotifsRaw) : {};
+    let transitNotifsDirty = false;
     const schedule = scheduleRaw ? JSON.parse(scheduleRaw) : DEFAULT_WEEKLY_SCHEDULE;
     const exclusionZones = zonesRaw ? JSON.parse(zonesRaw) : [];
     const favoriteRoutes = routesRaw ? JSON.parse(routesRaw) : [];
@@ -117,10 +119,13 @@ async function processBatchInternal(rawLocations = []) {
         pendingBreakDirty = true;
       } else if (!refined.isEstimated) {
         const transit = matchAndApplyTransitRoute(dayPoints, refined, favoriteRoutes, rules);
-        if (transit.matched && !transit.isProgressive && notificationsEnabled) {
-          const notifKey = `${dateKey}:${transit.route?.id || transit.route?.lineName}:${transit.anchorTimestamp || ''}:${transit.toStation?.name || ''}`;
-          if (!notifiedCompletedTransits.has(notifKey)) {
-            notifiedCompletedTransits.add(notifKey);
+        if (transit.matched && transit.isFinalJourneyMatch && notificationsEnabled) {
+          const notifKey = `${dateKey}:${transit.route?.id || transit.route?.lineName}:${transit.fromStation?.name || ''}->${transit.toStation?.name || ''}`;
+          const nowMs = new Date(timestamp).getTime() || Date.now();
+          const lastSentMs = Number(lastTransitNotifs[notifKey]) || 0;
+          if (!lastSentMs || nowMs - lastSentMs > TRANSIT_NOTIF_COOLDOWN_MS) {
+            lastTransitNotifs[notifKey] = nowMs;
+            transitNotifsDirty = true;
             sendLocalTrackingNotification('Trajet transport terminé', `${transit.route?.lineName || 'Ligne'} : ${transit.fromStation?.name} → ${transit.toStation?.name}`, '/(tabs)/activity');
           }
         } else if (!transit.matched) {
@@ -135,6 +140,9 @@ async function processBatchInternal(rawLocations = []) {
       hasChanges = true;
     }
 
+    if (transitNotifsDirty) {
+      await AsyncStorage.setItem(STORAGE_KEYS.LAST_TRANSIT_NOTIFS, JSON.stringify(lastTransitNotifs));
+    }
     if (pendingBreakDirty) {
       if (pendingBreak) await AsyncStorage.setItem(STORAGE_KEYS.PENDING_BREAK_REASON, pendingBreak);
       else await AsyncStorage.removeItem(STORAGE_KEYS.PENDING_BREAK_REASON);
