@@ -5,6 +5,7 @@ import GlassCard from './GlassCard';
 import { useTheme } from '../context/ThemeContext';
 import { typography } from '../theme/tokens';
 import TransitRoutePickerModal from './TransitRoutePickerModal';
+import FavoriteRoutePreviewModal from './FavoriteRoutePreviewModal';
 import { triggerLightHaptic, triggerWarningHaptic } from '../utils/haptics';
 
 const FREE_LOCAL_ROUTE_LIMIT = 1;
@@ -19,6 +20,7 @@ export default function FavoriteTransitManager({
 }) {
   const { colors } = useTheme();
   const [modalVisible, setModalVisible] = useState(false);
+  const [previewRoute, setPreviewRoute] = useState(null);
 
   const isLimitReached = !isAuthenticated && routes.length >= FREE_LOCAL_ROUTE_LIMIT;
 
@@ -85,18 +87,28 @@ export default function FavoriteTransitManager({
             const isEnabled = route.enabled !== false;
             return (
               <View key={route.id} style={[styles.routeRow, { borderTopColor: colors.separator }]}>
-                <View style={[styles.badge, { backgroundColor: route.lineColor || colors.primary }]}>
-                  <Text style={styles.badgeText}>{route.lineCode || route.lineMode}</Text>
-                </View>
+                <Pressable
+                  onPress={() => { triggerLightHaptic(); setPreviewRoute(route); }}
+                  accessible={true}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Afficher la carte du trajet ${route.fromStationName} vers ${route.toStationName}`}
+                  testID={`favorite-route-item-${route.id}`}
+                  style={({ pressed }) => [styles.routeMainBtn, { opacity: pressed ? 0.72 : 1 }]}
+                >
+                  <View style={[styles.badge, { backgroundColor: route.lineColor || colors.primary }]}>
+                    <Text style={styles.badgeText}>{route.lineCode || route.lineMode}</Text>
+                  </View>
 
-                <View style={styles.routeInfo}>
-                  <Text style={[styles.routeStations, { color: colors.text }]} numberOfLines={1}>
-                    {route.fromStationName} ↔ {route.toStationName}
-                  </Text>
-                  <Text style={[styles.routeMeta, { color: colors.textSecondary }]}>
-                    {route.lineName} · {route.distanceKm || 0} km{route.expectedDurationMin ? ` · ~${route.expectedDurationMin} min` : ` · ${route.stationCount || 2} arrêts`}
-                  </Text>
-                </View>
+                  <View style={styles.routeInfo}>
+                    <Text style={[styles.routeStations, { color: colors.text }]} numberOfLines={1}>
+                      {route.fromStationName} ↔ {route.toStationName}
+                    </Text>
+                    <Text style={[styles.routeMeta, { color: colors.textSecondary }]}>
+                      {route.lineName} · {route.distanceKm || 0} km{route.expectedDurationMin ? ` · ~${route.expectedDurationMin} min` : ` · ${route.stationCount || 2} arrêts`}
+                    </Text>
+                  </View>
+                  <Ionicons name="map-outline" size={16} color={colors.textMuted} />
+                </Pressable>
 
                 {onToggleRoute && (
                   <Switch
@@ -129,6 +141,11 @@ export default function FavoriteTransitManager({
         onClose={() => setModalVisible(false)}
         onConfirmRoute={(payload) => { if (typeof onAddRoute === 'function') onAddRoute(payload); }}
       />
+      <FavoriteRoutePreviewModal
+        route={previewRoute}
+        visible={Boolean(previewRoute)}
+        onClose={() => setPreviewRoute(null)}
+      />
     </GlassCard>
   );
 }
@@ -147,7 +164,8 @@ const styles = StyleSheet.create({
   emptyBox: { borderRadius: 12, padding: 12 },
   emptyText: { fontSize: 13, lineHeight: 18 },
   listWrap: { marginTop: 2 },
-  routeRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, gap: 8 },
+  routeRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, gap: 6 },
+  routeMainBtn: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9 },
   badge: { minWidth: 38, height: 26, borderRadius: 7, paddingHorizontal: 7, justifyContent: 'center', alignItems: 'center' },
   badgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
   routeInfo: { flex: 1 },

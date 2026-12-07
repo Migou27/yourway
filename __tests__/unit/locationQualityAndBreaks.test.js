@@ -151,6 +151,11 @@ describe('Tests Unitaires — Train/TGV, Qualité GPS & Coupures Volontaires', (
     expect(res.toStation.name).toBe('Paris Saint-Lazare');
     expect(dayPoints.filter((p) => p.isTransit).length).toBeGreaterThanOrEqual(4);
 
+    // Un point suivant en marchant dans la gare d'arrivée ne doit PAS redéclencher le match ni une nouvelle notif
+    dayPoints.push(arrival);
+    const walkInStation = { latitude: 48.8808, longitude: 2.3256, accuracy: 15, timestamp: '2026-12-07T08:32:30.000Z', isEstimated: false };
+    expect(matchAndApplyTransitRoute(dayPoints, walkInStation, [nomadRoute]).matched).toBe(false);
+
     // Trajet trop long hors fenêtre (ex: 4h30 pour un trajet théorique de 51 min) -> rejeté
     const tooSlow = [{ latitude: 49.0912, longitude: 1.4785, accuracy: 15, timestamp: '2026-12-07T07:00:00.000Z' }];
     const lateArr = { latitude: 48.8763, longitude: 2.3254, accuracy: 15, timestamp: '2026-12-07T11:30:00.000Z' };

@@ -26,6 +26,7 @@ export {
 
 let foregroundTripListener = null;
 let lastSyncTriggerByReason = {};
+const notifiedCompletedTransits = new Set();
 let processingQueue = Promise.resolve(null);
 
 export function setForegroundTripListener(listener) {
@@ -117,7 +118,11 @@ async function processBatchInternal(rawLocations = []) {
       } else if (!refined.isEstimated) {
         const transit = matchAndApplyTransitRoute(dayPoints, refined, favoriteRoutes, rules);
         if (transit.matched && !transit.isProgressive && notificationsEnabled) {
-          sendLocalTrackingNotification('Trajet transport reconstitué', `${transit.route?.lineName || 'Ligne'} : ${transit.fromStation?.name} → ${transit.toStation?.name}`, '/(tabs)/activity');
+          const notifKey = `${dateKey}:${transit.route?.id || transit.route?.lineName}:${transit.anchorTimestamp || ''}:${transit.toStation?.name || ''}`;
+          if (!notifiedCompletedTransits.has(notifKey)) {
+            notifiedCompletedTransits.add(notifKey);
+            sendLocalTrackingNotification('Trajet transport terminé', `${transit.route?.lineName || 'Ligne'} : ${transit.fromStation?.name} → ${transit.toStation?.name}`, '/(tabs)/activity');
+          }
         } else if (!transit.matched) {
           stripTrailingEstimatedPoints(dayPoints);
           const bridged = bridgeShortSignalGap(dayPoints, refined, rules);

@@ -77,7 +77,7 @@ function isCorridorConsistent(intermediatePoints = [], pathCoords = []) {
   return farCount / accurateReal.length < 0.6;
 }
 
-function injectTransitTrack(dayPoints, anchorIdx, t1, t2, path, avgSpeedMs, route, destLabel, rules) {
+function injectTransitTrack(dayPoints, anchorIdx, t1, t2, path, avgSpeedMs, route, destLabel, rules, isCompleted = false, anchorTs = '') {
   dayPoints.splice(anchorIdx + 1);
   const injected = [];
   for (let i = 0; i < path.length; i += 1) {
@@ -87,12 +87,21 @@ function injectTransitTrack(dayPoints, anchorIdx, t1, t2, path, avgSpeedMs, rout
       latitude: pt.latitude, longitude: pt.longitude,
       timestamp: new Date(Math.round(t1 + (t2 - t1) * ratio)).toISOString(),
       speed: Number(avgSpeedMs.toFixed(2)), isEstimated: false, isTransit: true,
+      transitCompleted: isCompleted, transitRouteId: route.id || route.lineName, transitAnchorTs: anchorTs,
       transitLine: route.lineName, label: `${route.lineName} · ${pt.stationName || destLabel}`,
     };
     if (!rules || evaluateLocationPoint(transitPt, rules).allowed) injected.push(transitPt);
   }
   if (injected.length > 0) dayPoints.push(...injected);
   return injected.length;
+}
+
+function hasAlreadyCompletedTransit(dayPoints, anchorIdx, routeId, anchorTs) {
+  for (let i = anchorIdx + 1; i < dayPoints.length; i += 1) {
+    const pt = dayPoints[i];
+    if (pt?.transitCompleted && pt.transitRouteId === routeId && pt.transitAnchorTs === anchorTs) return true;
+  }
+  return false;
 }
 
 /**
@@ -144,10 +153,12 @@ export function matchAndApplyTransitRoute(dayPoints = [], nextPoint, favoriteRou
       const avgSpeedMs = railDistM / dtSec;
       if (dtSec < minSec || dtSec > maxSec || avgSpeedMs > 95) continue;
       if (!isCorridorConsistent(dayPoints.slice(cand.idx + 1), subRoute.pathCoords)) continue;
+      const routeKey = route.id || route.lineName;
+      if (hasAlreadyCompletedTransit(dayPoints, cand.idx, routeKey, cand.point.timestamp)) continue;
 
-      const injectedCount = injectTransitTrack(dayPoints, cand.idx, cand.t1, t2, subRoute.pathCoords || [], avgSpeedMs, route, stationB.name, rules);
+      const injectedCount = injectTransitTrack(dayPoints, cand.idx, cand.t1, t2, subRoute.pathCoords || [], avgSpeedMs, route, stationB.name, rules, true, cand.point.timestamp);
       if (injectedCount > 0) {
-        return { matched: true, isProgressive: false, route, fromStation: stationA, toStation: stationB, injectedCount };
+        return { matched: true, isProgressive: false, anchorTimestamp: cand.point.timestamp, route, fromStation: stationA, toStation: stationB, injectedCount };
       }
     }
   }
@@ -173,8 +184,10 @@ export function matchAndApplyTransitRoute(dayPoints = [], nextPoint, favoriteRou
       const avgSpeedMs = railDistM / dtSec;
       if (dtSec < minSec || dtSec > maxSec || avgSpeedMs < 5 || avgSpeedMs > 95) continue;
       if (!isCorridorConsistent(dayPoints.slice(cand.idx + 1), subRoute.pathCoords)) continue;
+      const routeKey = route.id || route.lineName;
+      if (hasAlreadyCompletedTransit(dayPoints, cand.idx, routeKey, cand.point.timestamp)) continue;
 
-      const injectedCount = injectTransitTrack(dayPoints, cand.idx, cand.t1, t2, subRoute.pathCoords || [], avgSpeedMs, route, route.toStationName || 'En cours', rules);
+      const injectedCount = injectTransitTrack(dayPoints, cand.idx, cand.t1, t2, subRoute.pathCoords || [], avgSpeedMs, route, route.toStationName || 'En cours', rules, false, cand.point.timestamp);
       if (injectedCount > 0) {
         return { matched: true, isProgressive: true, route, fromStation: stationA, toStation: { name: 'En cours' }, injectedCount };
       }

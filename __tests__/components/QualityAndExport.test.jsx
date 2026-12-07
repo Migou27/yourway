@@ -4,6 +4,7 @@ import { render, fireEvent } from '@testing-library/react-native';
 import AppErrorBoundary from '../../src/components/AppErrorBoundary';
 import FloatingGlassTabBar from '../../src/components/FloatingGlassTabBar';
 import TransitStationSelectorView from '../../src/components/TransitStationSelectorView';
+import FavoriteTransitManager from '../../src/components/FavoriteTransitManager';
 import { ThemeProvider } from '../../src/context/ThemeContext';
 import { buildGpxDocument } from '../../src/services/tripExportService';
 
@@ -96,5 +97,35 @@ describe('Qualité & Export YourWay — ErrorBoundary + GPX', () => {
     fireEvent.press(getByTestId('floating-tab-activity'));
     expect(emit).toHaveBeenCalledWith({ type: 'tabPress', target: 'activity-2', canPreventDefault: true });
     expect(navigateToTab).toHaveBeenCalledWith('activity-2');
+  });
+
+  test('FavoriteTransitManager ouvre la carte du trajet enregistré au clic et la ferme proprement', () => {
+    const sampleRoute = {
+      id: 'route-nomad-1', lineCode: 'SNCF', lineName: 'Train SNCF (TGV / TER)', lineColor: '#0088CE',
+      fromStationName: 'Vernon - Giverny', toStationName: 'Paris Saint-Lazare',
+      distanceKm: 80, expectedDurationMin: 50, stationCount: 2, enabled: true,
+      stations: [
+        { id: 'v', name: 'Vernon - Giverny', latitude: 49.0912, longitude: 1.4785 },
+        { id: 'p', name: 'Paris Saint-Lazare', latitude: 48.8763, longitude: 2.3254 },
+      ],
+      pathCoords: [
+        { latitude: 49.0912, longitude: 1.4785 },
+        { latitude: 48.9896, longitude: 1.7032 },
+        { latitude: 48.8763, longitude: 2.3254 },
+      ],
+    };
+    const { getByTestId, queryByTestId, getByText } = render(
+      <ThemeProvider>
+        <FavoriteTransitManager routes={[sampleRoute]} isAuthenticated={true} onAddRoute={jest.fn()} onDeleteRoute={jest.fn()} onToggleRoute={jest.fn()} />
+      </ThemeProvider>
+    );
+    expect(queryByTestId('favorite-route-preview-modal')).toBeNull();
+    fireEvent.press(getByTestId('favorite-route-item-route-nomad-1'));
+    expect(getByTestId('favorite-route-preview-modal')).toBeTruthy();
+    expect(getByTestId('mock-map-view')).toBeTruthy();
+    expect(getByText('80 km')).toBeTruthy();
+    expect(getByText('~50 min')).toBeTruthy();
+    fireEvent.press(getByTestId('close-route-preview-btn'));
+    expect(queryByTestId('favorite-route-preview-modal')).toBeNull();
   });
 });
