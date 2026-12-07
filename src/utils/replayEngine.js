@@ -1,10 +1,5 @@
-import {
-  calculateHaversineDistance,
-  formatTimeHHMM,
-} from './trackingFilters';
-
-const GAP_DISTANCE_METERS = 280;
-const GAP_TIME_SECONDS = 180;
+import { calculateHaversineDistance, formatTimeHHMM } from './trackingFilters';
+import { isVoluntaryBreak, isTotalGpsLoss } from './locationQuality';
 
 /**
  * Pré-indexe les points une seule fois (tri + distances cumulées)
@@ -12,7 +7,7 @@ const GAP_TIME_SECONDS = 180;
  */
 export function prepareTrajectory(points = []) {
   if (!Array.isArray(points) || points.length === 0) {
-    return { sorted: [], cumDist: [], segIsGap: [], totalDist: 0 };
+    return { sorted: [], cumDist: [], segIsGap: [], segIsBreak: [], totalDist: 0 };
   }
   const sorted = points
     .filter((pt) => pt && typeof pt.latitude === 'number' && typeof pt.longitude === 'number')
@@ -22,14 +17,19 @@ export function prepareTrajectory(points = []) {
   const n = sorted.length;
   const cumDist = new Array(n).fill(0);
   const segIsGap = new Array(n).fill(false);
+  const segIsBreak = new Array(n).fill(false);
 
   for (let i = 1; i < n; i += 1) {
     const p1 = sorted[i - 1];
     const p2 = sorted[i];
+    const isBreak = isVoluntaryBreak(p1, p2);
+    segIsBreak[i - 1] = isBreak;
+    if (isBreak) {
+      cumDist[i] = cumDist[i - 1];
+      continue;
+    }
     const dist = calculateHaversineDistance(p1, p2);
-    const dtSec = Math.abs(new Date(p2.timestamp).getTime() - new Date(p1.timestamp).getTime()) / 1000;
-    const isGap = !p2?.isTransit && (dist > GAP_DISTANCE_METERS || (dtSec > GAP_TIME_SECONDS && dist > 80));
-    segIsGap[i - 1] = isGap;
+    segIsGap[i - 1] = isTotalGpsLoss(p1, p2);
     cumDist[i] = cumDist[i - 1] + dist;
   }
 
@@ -37,6 +37,7 @@ export function prepareTrajectory(points = []) {
     sorted,
     cumDist,
     segIsGap,
+    segIsBreak,
     totalDist: n > 0 ? cumDist[n - 1] : 0,
   };
 }
@@ -57,19 +58,13 @@ export function computeReplayFrame(pointsOrPrepared = [], progressRatio = 1) {
     ? prepareTrajectory(pointsOrPrepared)
     : pointsOrPrepared || prepareTrajectory([]);
 
-  const { sorted, cumDist, segIsGap, totalDist } = prepared;
+  const { sorted, cumDist, segIsGap, segIsBreak = [], totalDist } = prepared;
 
   if (!sorted || sorted.length === 0) {
     return {
-      progress: 0,
-      currentPosition: null,
-      currentTimestamp: null,
-      currentTimeFormatted: '--:--',
-      currentLabel: 'Aucun point',
-      traversedPoints: [],
-      cumulativeDistanceMeters: 0,
-      cumulativeDistanceKm: '0.00',
-      currentIndex: 0,
+      progress: 0, currentPosition: null, currentTimestamp: null,
+      currentTimeFormatted: '--:--', currentLabel: 'Aucun point',
+      traversedPoints: [], cumulativeDistanceMeters: 0, cumulativeDistanceKm: '0.00', currentIndex: 0,
     };
   }
 
@@ -90,7 +85,6 @@ export function computeReplayFrame(pointsOrPrepared = [], progressRatio = 1) {
 
   const clamped = Math.max(0, Math.min(1, Number(progressRatio) || 0));
   const maxIndex = sorted.length - 1;
-
   let lowerIdx;
   let upperIdx;
   let segmentFraction;
@@ -111,14 +105,16 @@ export function computeReplayFrame(pointsOrPrepared = [], progressRatio = 1) {
 
   const p1 = sorted[lowerIdx];
   const p2 = sorted[upperIdx];
+  const isBreakSegment = Boolean(segIsBreak[lowerIdx]);
   const isGapSegment = Boolean(segIsGap[lowerIdx]);
+  const noInterp = isBreakSegment || isGapSegment;
   const t1 = new Date(p1.timestamp).getTime();
   const t2 = new Date(p2.timestamp).getTime();
 
-  const lat = isGapSegment
+  const lat = noInterp
     ? (segmentFraction < 0.5 ? p1.latitude : p2.latitude)
     : p1.latitude + (p2.latitude - p1.latitude) * segmentFraction;
-  const lng = isGapSegment
+  const lng = noInterp
     ? (segmentFraction < 0.5 ? p1.longitude : p2.longitude)
     : p1.longitude + (p2.longitude - p1.longitude) * segmentFraction;
 
@@ -126,29 +122,27 @@ export function computeReplayFrame(pointsOrPrepared = [], progressRatio = 1) {
   const currentIso = new Date(interpolatedMs).toISOString();
 
   const currentPosition = {
-    latitude: lat,
-    longitude: lng,
-    timestamp: currentIso,
-    isEstimated: Boolean(p1.isEstimated || p2.isEstimated || isGapSegment),
+    latitude: lat, longitude: lng, timestamp: currentIso,
+    isEstimated: !isBreakSegment && Boolean(p1.isEstimated || p2.isEstimated || isGapSegment),
   };
 
   const traversedPoints = sorted.slice(0, lowerIdx + 1);
-  if (segmentFraction > 0.01 && !isGapSegment) {
+  if (segmentFraction > 0.01 && !noInterp) {
     traversedPoints.push(currentPosition);
   }
 
   const activePoint = segmentFraction > 0.5 ? p2 : p1;
   const progressPct = Math.round(clamped * 100);
-  const fallbackLabel = isGapSegment
-    ? 'Interruption GPS · segment estimé'
+  const fallbackLabel = isBreakSegment
+    ? 'Suivi suspendu · reprise'
+    : isGapSegment
+    ? 'Perte GPS · segment estimé'
     : activePoint.isEstimated
-    ? 'Position estimée (calcul)'
+    ? 'Position estimée (hors-ligne)'
     : `Parcours à ${progressPct}%`;
 
   return {
-    progress: clamped,
-    currentPosition,
-    currentTimestamp: currentIso,
+    progress: clamped, currentPosition, currentTimestamp: currentIso,
     currentTimeFormatted: formatTimeHHMM(currentIso) || '--:--',
     currentLabel: activePoint.label || fallbackLabel,
     traversedPoints,

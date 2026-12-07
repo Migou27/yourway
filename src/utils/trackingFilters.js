@@ -1,17 +1,13 @@
 const EARTH_RADIUS_METERS = 6371000;
 const DAY_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
-function toRadians(degrees) {
-  return (degrees * Math.PI) / 180;
-}
+function toRadians(degrees) { return (degrees * Math.PI) / 180; }
 
 function normalizeCoords(coord) {
   if (!coord || typeof coord !== 'object') return null;
   const latitude = typeof coord.latitude === 'number' ? coord.latitude : coord.lat;
   const longitude = typeof coord.longitude === 'number' ? coord.longitude : coord.lng;
-  if (typeof latitude !== 'number' || typeof longitude !== 'number' || Number.isNaN(latitude) || Number.isNaN(longitude)) {
-    return null;
-  }
+  if (typeof latitude !== 'number' || typeof longitude !== 'number' || Number.isNaN(latitude) || Number.isNaN(longitude)) return null;
   return { latitude, longitude };
 }
 
@@ -44,17 +40,12 @@ export function isInExclusionZone(coords, exclusionZones = []) {
 }
 
 export function parseTimeToMinutes(timeValue) {
-  if (typeof timeValue === 'number' && !Number.isNaN(timeValue)) {
-    return Math.floor(timeValue) * 60;
-  }
+  if (typeof timeValue === 'number' && !Number.isNaN(timeValue)) return Math.floor(timeValue) * 60;
   if (typeof timeValue === 'string') {
-    const cleaned = timeValue.trim().toLowerCase().replace('h', ':');
-    const parts = cleaned.split(':');
+    const parts = timeValue.trim().toLowerCase().replace('h', ':').split(':');
     const hours = parseInt(parts[0], 10);
     const minutes = parts[1] ? parseInt(parts[1], 10) : 0;
-    if (!Number.isNaN(hours) && !Number.isNaN(minutes)) {
-      return hours * 60 + minutes;
-    }
+    if (!Number.isNaN(hours) && !Number.isNaN(minutes)) return hours * 60 + minutes;
   }
   return 0;
 }
@@ -156,9 +147,13 @@ export function getFirstAndLastActivity(points = [], pedometerData = null) {
   for (let i = 1; i < validPoints.length; i += 1) {
     const p1 = validPoints[i - 1];
     const p2 = validPoints[i];
+    const d1 = new Date(p1.timestamp);
+    const d2 = new Date(p2.timestamp);
+    const sameDay = d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate();
+    if (p2.breakBefore || !sameDay) continue;
     const segDist = calculateHaversineDistance(p1, p2);
     totalDistanceMeters += segDist;
-    const dtSec = Math.max(1, Math.abs(new Date(p2.timestamp).getTime() - new Date(p1.timestamp).getTime()) / 1000);
+    const dtSec = Math.max(1, Math.abs(d2.getTime() - d1.getTime()) / 1000);
     const speedMs = typeof p2.speed === 'number' && p2.speed > 0 ? p2.speed : segDist / dtSec;
     if (!p2.isTransit && speedMs <= 2.35 && segDist <= 950) gpsWalkingMeters += segDist;
   }

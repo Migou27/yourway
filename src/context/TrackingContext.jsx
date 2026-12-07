@@ -1,8 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
 import { AppState } from 'react-native';
 import { isWithinWeeklySchedule, isInExclusionZone, getFirstAndLastActivity, getEffectiveDaySchedule, calculateHaversineDistance } from '../utils/trackingFilters';
+import { toLocalDateKey } from '../utils/locationQuality';
 import { sendLocalTrackingNotification } from '../services/notificationService';
-import { startBackgroundLocationTracking, stopBackgroundLocationTracking, initForegroundLocationSession, processIncomingLocations, setForegroundTripListener } from '../services/locationTask';
+import { startBackgroundLocationTracking, stopBackgroundLocationTracking, initForegroundLocationSession, processIncomingLocations, setForegroundTripListener, drainNativeBackgroundLocations, markTrackingBreak } from '../services/locationTask';
 import { readNativePedometerToday } from '../services/pedometerService';
 import { syncAllUserStateToCloud, pullEncryptedBackupFromSupabase } from '../services/trackingSync';
 import { DEFAULT_WEEKLY_SCHEDULE, DEFAULT_EXCLUSION_ZONES, MOCK_EXCLUSION_ZONES, buildInitialLocalTrips, loadLocalAppState, saveOnboardingDone, saveLocalSchedule, saveLocalExclusionZones, saveLocalFavoriteRoutes, saveLocalDailyTripsMap, saveLocalTrackingEnabled, saveLocalNotificationsEnabled } from '../services/localStorageService';
@@ -29,25 +30,24 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
   useEffect(() => { stateRef.current = { isTrackingEnabled }; }, [isTrackingEnabled]);
 
   useEffect(() => {
-    if (process.env.JEST_WORKER_ID !== undefined) {
-      setIsStorageHydrated(true);
-      return undefined;
-    }
+    if (process.env.JEST_WORKER_ID !== undefined) { setIsStorageHydrated(true); return undefined; }
     let mounted = true;
     let cleanupLocation = () => {};
 
     const syncFromStorage = () => {
-      loadLocalAppState().then((loaded) => {
-        if (!mounted) return;
-        setHasCompletedOnboarding(loaded.hasCompletedOnboarding);
-        setIsMockDataEnabled(Boolean(loaded.isMockDataEnabled));
-        setIsTrackingEnabled(loaded.isTrackingEnabled !== false);
-        setNotificationsEnabledState(loaded.notificationsEnabled !== false);
-        if (loaded.schedule) setSchedule({ ...DEFAULT_WEEKLY_SCHEDULE, ...loaded.schedule, days: { ...DEFAULT_WEEKLY_SCHEDULE.days, ...(loaded.schedule.days || {}) } });
-        if (Array.isArray(loaded.exclusionZones)) setExclusionZones(loaded.exclusionZones);
-        if (Array.isArray(loaded.favoriteRoutes)) setFavoriteRoutes(loaded.favoriteRoutes);
-        if (loaded.dailyTripsMap) setDailyTripsMap(loaded.dailyTripsMap);
-        setIsStorageHydrated(true);
+      drainNativeBackgroundLocations().finally(() => {
+        loadLocalAppState().then((loaded) => {
+          if (!mounted) return;
+          setHasCompletedOnboarding(loaded.hasCompletedOnboarding);
+          setIsMockDataEnabled(Boolean(loaded.isMockDataEnabled));
+          setIsTrackingEnabled(loaded.isTrackingEnabled !== false);
+          setNotificationsEnabledState(loaded.notificationsEnabled !== false);
+          if (loaded.schedule) setSchedule({ ...DEFAULT_WEEKLY_SCHEDULE, ...loaded.schedule, days: { ...DEFAULT_WEEKLY_SCHEDULE.days, ...(loaded.schedule.days || {}) } });
+          if (Array.isArray(loaded.exclusionZones)) setExclusionZones(loaded.exclusionZones);
+          if (Array.isArray(loaded.favoriteRoutes)) setFavoriteRoutes(loaded.favoriteRoutes);
+          if (loaded.dailyTripsMap) setDailyTripsMap(loaded.dailyTripsMap);
+          setIsStorageHydrated(true);
+        });
       });
       readNativePedometerToday().then((ped) => { if (mounted && ped) setPedometerToday(ped); });
     };
@@ -151,7 +151,7 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
   const toggleBackgroundTracking = () => {
     setIsTrackingEnabled((prev) => {
       const next = !prev; saveLocalTrackingEnabled(next);
-      if (next) startBackgroundLocationTracking(); else stopBackgroundLocationTracking();
+      if (next) startBackgroundLocationTracking(); else { markTrackingBreak('paused'); stopBackgroundLocationTracking(); }
       return next;
     });
   };
@@ -167,7 +167,7 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
   const availableDates = useMemo(() => Object.keys(dailyTripsMap).sort((a, b) => (a < b ? 1 : -1)), [dailyTripsMap]);
 
   const getActivitySummary = (period = 'day', specificDateKey = null) => {
-    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayKey = toLocalDateKey();
     const activeDate = specificDateKey || availableDates[0] || todayKey;
     const points = period === 'day'
       ? dailyTripsMap[activeDate] || []
