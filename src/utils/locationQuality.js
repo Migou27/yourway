@@ -5,6 +5,13 @@ export const MAX_ACCEPTABLE_ACCURACY_M = 250;
 export const GOOD_ACCURACY_M = 85;
 export const MAX_STALE_LAST_KNOWN_MS = 30000;
 
+export function isNullIslandCoord(point) {
+  if (!point || typeof point.latitude !== 'number' || typeof point.longitude !== 'number') return true;
+  if (Number.isNaN(point.latitude) || Number.isNaN(point.longitude)) return true;
+  if (Math.abs(point.latitude) > 90 || Math.abs(point.longitude) > 180) return true;
+  return Math.abs(point.latitude) < 0.001 && Math.abs(point.longitude) < 0.001;
+}
+
 export function toLocalDateKey(input = new Date()) {
   const date = input instanceof Date ? input : new Date(input);
   const safe = Number.isNaN(date.getTime()) ? new Date() : date;
@@ -16,7 +23,7 @@ export function toLocalDateKey(input = new Date()) {
 
 export function getLastRealPoint(points = []) {
   for (let i = points.length - 1; i >= 0; i -= 1) {
-    if (points[i] && !points[i].isEstimated) return points[i];
+    if (points[i] && !points[i].isEstimated && !isNullIslandCoord(points[i])) return points[i];
   }
   return null;
 }
@@ -30,27 +37,29 @@ export function stripTrailingEstimatedPoints(points = []) {
   return removed;
 }
 
+export function sanitizeDailyTripsMap(tripsMap = {}) {
+  if (!tripsMap || typeof tripsMap !== 'object') return {};
+  const cleaned = {};
+  for (const [dateKey, pts] of Object.entries(tripsMap)) {
+    if (!Array.isArray(pts)) continue;
+    const valid = pts.filter((p) => !isNullIslandCoord(p));
+    if (valid.length > 0) cleaned[dateKey] = valid;
+  }
+  return cleaned;
+}
+
 /**
- * Rejette les fixes GPS invalides (accuracy <= 0), les sauts d'antenne cellulaire
- * (accuracy > 250 m), les points hors chronologie et les téléportations > 378 km/h.
+ * Rejette (0,0), accuracy invalide/absente/faible (>250 m), chronologie inversée,
+ * téléportations (>378 km/h) et rebonds Wi-Fi vers une ancienne position figée.
  */
-export function validateRawGpsFix(rawPoint, lastRealPoint = null) {
-  if (!rawPoint || typeof rawPoint.latitude !== 'number' || typeof rawPoint.longitude !== 'number') {
-    return { valid: false, reason: 'invalid_coords' };
-  }
-  if (Number.isNaN(rawPoint.latitude) || Number.isNaN(rawPoint.longitude)) {
-    return { valid: false, reason: 'nan_coords' };
-  }
+export function validateRawGpsFix(rawPoint, lastRealPoint = null, recentRealPoints = []) {
+  if (isNullIslandCoord(rawPoint)) return { valid: false, reason: 'invalid_coords' };
   if (rawPoint.isEstimated) return { valid: true, accuracy: rawPoint.accuracy || 90 };
 
   const hasAccuracy = typeof rawPoint.accuracy === 'number' && !Number.isNaN(rawPoint.accuracy);
-  if (hasAccuracy && rawPoint.accuracy <= 0) {
-    return { valid: false, reason: 'invalid_accuracy' };
-  }
+  if (hasAccuracy && rawPoint.accuracy <= 0) return { valid: false, reason: 'invalid_accuracy' };
   const accuracy = hasAccuracy ? rawPoint.accuracy : 20;
-  if (accuracy > MAX_ACCEPTABLE_ACCURACY_M) {
-    return { valid: false, reason: 'poor_accuracy' };
-  }
+  if (accuracy > MAX_ACCEPTABLE_ACCURACY_M) return { valid: false, reason: 'poor_accuracy' };
 
   const tNow = new Date(rawPoint.timestamp || Date.now()).getTime();
   if (Number.isNaN(tNow)) return { valid: false, reason: 'invalid_timestamp' };
@@ -67,25 +76,27 @@ export function validateRawGpsFix(rawPoint, lastRealPoint = null) {
       }
 
       const distM = calculateHaversineDistance(lastRealPoint, rawPoint);
-      if (dtSec < 180 && distM > 150) {
+      if (dtSec < 3600 && distM > 150) {
         const impliedSpeed = distM / Math.max(1, dtSec);
-        if (impliedSpeed > MAX_REALISTIC_SPEED_MS) {
-          return { valid: false, reason: 'impossible_jump' };
-        }
+        if (impliedSpeed > MAX_REALISTIC_SPEED_MS) return { valid: false, reason: 'impossible_jump' };
       }
-      if (accuracy > 55 && dtSec < 4 && distM > 150) {
-        return { valid: false, reason: 'noisy_spike' };
+      if (accuracy > 55 && dtSec < 4 && distM > 150) return { valid: false, reason: 'noisy_spike' };
+
+      // Détection rebond Wi-Fi train (retour brutal vers une gare déjà quittée > 1.5 km)
+      const rawSpeed = typeof rawPoint.speed === 'number' ? rawPoint.speed : -1;
+      if (distM > 1500 && dtSec < 90 && (rawSpeed <= 0.5 || accuracy > 30)) {
+        const matchesOlderAnchor = (recentRealPoints || []).some((oldPt) => {
+          if (!oldPt || oldPt === lastRealPoint) return false;
+          const ageSec = (tNow - new Date(oldPt.timestamp).getTime()) / 1000;
+          return ageSec >= 120 && calculateHaversineDistance(oldPt, rawPoint) <= 350;
+        });
+        if (matchesOlderAnchor) return { valid: false, reason: 'wifi_snapback' };
       }
     }
   }
-
   return { valid: true, accuracy };
 }
 
-/**
- * Coupure volontaire : sortie/entrée de zone privée, hors plage horaire, pause manuelle
- * ou changement de journée en vue Semaine/Mois. Aucun trait n'est dessiné.
- */
 export function isVoluntaryBreak(prevPoint, currPoint) {
   if (!prevPoint || !currPoint) return false;
   if (currPoint.breakBefore === true) return true;
@@ -95,10 +106,6 @@ export function isVoluntaryBreak(prevPoint, currPoint) {
   return false;
 }
 
-/**
- * Vraie perte totale de GPS (pointillés) : compatible avec les vitesses TGV (jusqu'à 320 km/h)
- * afin qu'un train qui capte normalement toutes les 5-20s reste en trait plein.
- */
 export function isTotalGpsLoss(prevPoint, currPoint) {
   if (!prevPoint || !currPoint) return false;
   if (currPoint.isTransit) return false;
@@ -116,6 +123,5 @@ export function isTotalGpsLoss(prevPoint, currPoint) {
 }
 
 export function shortestAngleDiffDeg(a, b) {
-  const diff = Math.abs(((a - b + 540) % 360) - 180);
-  return diff;
+  return Math.abs(((a - b + 540) % 360) - 180);
 }

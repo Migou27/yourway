@@ -2,17 +2,11 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { calculateHaversineDistance } from '../utils/trackingFilters';
 import { estimateNextDeadReckoningPoint } from '../utils/deadReckoning';
-import { MAX_STALE_LAST_KNOWN_MS } from '../utils/locationQuality';
+import { isNullIslandCoord, MAX_STALE_LAST_KNOWN_MS } from '../utils/locationQuality';
 import { syncNativeBackgroundTracking } from './nativeBgLocationService';
 
 export const BACKGROUND_LOCATION_TASK = 'YOURWAY_BG_LOCATION';
 const BEST_ACCURACY = Location.Accuracy?.BestForNavigation || Location.Accuracy?.Highest || Location.Accuracy?.High || Location.Accuracy?.Balanced;
-
-let activeRecordFix = null;
-
-export function getActiveRecordFix() {
-  return activeRecordFix;
-}
 
 export async function checkLocationPermissionsStatus() {
   try {
@@ -59,29 +53,39 @@ export async function stopBackgroundLocationTracking() {
 export async function initForegroundLocationSession(onPositionUpdate) {
   let subscription = null;
   let drTimer = null;
-  const fixHistory = [];
+  const realFixHistory = [];
+  let lastEstimatedFix = null;
   let drSteps = 0;
 
   const recordFix = (coords, timestamp, shouldPersist = true) => {
-    if (!coords || typeof coords.latitude !== 'number' || typeof coords.longitude !== 'number') return;
-    if (!coords.isEstimated && typeof coords.accuracy === 'number' && (coords.accuracy <= 0 || coords.accuracy > 250)) return;
-    const prev = fixHistory.length > 0 ? fixHistory[fixHistory.length - 1] : null;
-    if (prev && calculateHaversineDistance(prev, coords) < 2 && Date.now() - prev.timeMs < 1500) return;
-    fixHistory.push({
-      latitude: coords.latitude,
-      longitude: coords.longitude,
-      speed: coords.speed,
-      heading: coords.heading,
-      accuracy: coords.accuracy,
-      isEstimated: Boolean(coords.isEstimated),
-      timestamp: timestamp ? new Date(timestamp).toISOString() : new Date().toISOString(),
-      timeMs: Date.now(),
-    });
-    if (fixHistory.length > 6) fixHistory.shift();
-    if (!coords.isEstimated) drSteps = 0;
-    onPositionUpdate(coords, timestamp || Date.now(), shouldPersist);
+    if (isNullIslandCoord(coords)) return;
+    const isEst = Boolean(coords.isEstimated);
+    if (!isEst && (typeof coords.accuracy !== 'number' || coords.accuracy <= 0 || coords.accuracy > 250)) return;
+
+    const nowMs = Date.now();
+    const iso = timestamp ? new Date(timestamp).toISOString() : new Date(nowMs).toISOString();
+    const entry = {
+      latitude: coords.latitude, longitude: coords.longitude,
+      speed: coords.speed, heading: coords.heading, accuracy: coords.accuracy,
+      isEstimated: isEst, timestamp: iso, timeMs: nowMs,
+    };
+
+    if (!isEst) {
+      const prevReal = realFixHistory.length > 0 ? realFixHistory[realFixHistory.length - 1] : null;
+      const movedM = prevReal ? calculateHaversineDistance(prevReal, entry) : Infinity;
+      if (prevReal && movedM < 2 && nowMs - prevReal.timeMs < 1500) return;
+      if (!prevReal || movedM >= 15) {
+        realFixHistory.push(entry);
+        if (realFixHistory.length > 8) realFixHistory.shift();
+        lastEstimatedFix = null;
+        drSteps = 0;
+      }
+    } else {
+      lastEstimatedFix = entry;
+    }
+
+    onPositionUpdate(coords, timestamp || nowMs, shouldPersist);
   };
-  activeRecordFix = recordFix;
 
   try {
     const perm = await Location.requestForegroundPermissionsAsync();
@@ -103,15 +107,15 @@ export async function initForegroundLocationSession(onPositionUpdate) {
     }
     if (process.env.JEST_WORKER_ID === undefined) {
       drTimer = setInterval(() => {
-        if (fixHistory.length === 0 || drSteps >= 6) return;
-        const est = estimateNextDeadReckoningPoint(fixHistory, Date.now(), drSteps + 1);
+        if (realFixHistory.length < 2 || drSteps >= 4) return;
+        const input = lastEstimatedFix ? [...realFixHistory, lastEstimatedFix] : realFixHistory;
+        const est = estimateNextDeadReckoningPoint(input, Date.now(), drSteps + 1);
         if (est) { drSteps += 1; recordFix(est, est.timestamp, true); }
-      }, 12000);
+      }, 15000);
     }
   } catch (_err) {}
 
   return () => {
-    if (activeRecordFix === recordFix) activeRecordFix = null;
     if (drTimer) clearInterval(drTimer);
     if (subscription && typeof subscription.remove === 'function') subscription.remove();
   };

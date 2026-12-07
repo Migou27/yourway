@@ -94,7 +94,7 @@ export default function FavoriteTransitManager({
                     {route.fromStationName} ↔ {route.toStationName}
                   </Text>
                   <Text style={[styles.routeMeta, { color: colors.textSecondary }]}>
-                    {route.lineName} · {route.stationCount || 2} arrêts · {route.distanceKm || 0} km
+                    {route.lineName} · {route.distanceKm || 0} km{route.expectedDurationMin ? ` · ~${route.expectedDurationMin} min` : ` · ${route.stationCount || 2} arrêts`}
                   </Text>
                 </View>
 

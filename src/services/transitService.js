@@ -71,41 +71,24 @@ export async function searchTransitLines(query = '', modeFilter = 'ALL', cityFil
 
 export async function searchSncfStations(query = '') {
   const q = query.trim().toLowerCase();
-  const localMatches = DEFAULT_SNCF_STATIONS.filter(
-    (s) => !q || s.name.toLowerCase().includes(q) || (s.city || '').toLowerCase().includes(q)
-  );
+  const localMatches = DEFAULT_SNCF_STATIONS.filter((s) => !q || s.name.toLowerCase().includes(q) || (s.city || '').toLowerCase().includes(q));
   if (q.length < 2) return localMatches;
-
   try {
     const safeQ = query.trim().replace(/"/g, '');
     const where = `voyageurs="O" AND (libelle LIKE "${safeQ}" OR commune LIKE "${safeQ}")`;
-    const url = `${SNCF_GARES_URL}?limit=30&where=${encodeURIComponent(where)}`;
-    const res = await fetch(url);
+    const res = await fetch(`${SNCF_GARES_URL}?limit=30&where=${encodeURIComponent(where)}`);
     if (!res.ok) return localMatches;
     const json = await res.json();
-
     const byName = new Map();
     for (const st of localMatches) byName.set(st.name.toLowerCase(), st);
     for (const r of json.results || []) {
-      const lat = Number(r.c_geo?.lat);
-      const lon = Number(r.c_geo?.lon);
+      const lat = Number(r.c_geo?.lat), lon = Number(r.c_geo?.lon);
       if (!r.libelle || Number.isNaN(lat) || Number.isNaN(lon)) continue;
-      const name = r.libelle.trim();
-      const key = name.toLowerCase();
-      if (!byName.has(key)) {
-        byName.set(key, {
-          id: `sncf-${r.code_uic || key}`,
-          name,
-          city: r.commune || 'SNCF',
-          latitude: lat,
-          longitude: lon,
-        });
-      }
+      const name = r.libelle.trim(), key = name.toLowerCase();
+      if (!byName.has(key)) byName.set(key, { id: `sncf-${r.code_uic || key}`, name, city: r.commune || 'SNCF', latitude: lat, longitude: lon });
     }
     return [...byName.values()];
-  } catch (_err) {
-    return localMatches;
-  }
+  } catch (_err) { return localMatches; }
 }
 
 export async function fetchLineStationsAndGeometry(line) {
@@ -164,27 +147,41 @@ export async function fetchLineStationsAndGeometry(line) {
   }
 }
 
-export async function fetchExactRailRoute(fromStation, toStation, stations = [], trackSegments = []) {
+export function estimateTheoreticalDurationMin(distanceKm = 0, mode = 'Train', apiTimeSec = 0) {
+  const m = String(mode || 'Train').toLowerCase();
+  const profile = m === 'metro' ? { avg: 30, min: 18, max: 55 }
+    : m === 'tram' ? { avg: 20, min: 12, max: 40 }
+    : m === 'rer' ? { avg: 45, min: 25, max: 90 }
+    : { avg: 95, min: 45, max: 260 };
+  if (apiTimeSec > 60 && distanceKm > 0.3) {
+    const kmh = distanceKm / (apiTimeSec / 3600);
+    if (kmh >= profile.min && kmh <= profile.max) return Math.max(2, Math.round(apiTimeSec / 60));
+  }
+  return Math.max(2, Math.round((Math.max(0.5, distanceKm) / profile.avg) * 60));
+}
+
+export async function fetchExactRailRoute(fromStation, toStation, stations = [], trackSegments = [], mode = 'Train') {
   if (!fromStation || !toStation) return null;
   if (Array.isArray(trackSegments) && trackSegments.length > 0) {
-    return buildRouteBetweenStations(stations, fromStation, toStation, trackSegments);
+    const built = buildRouteBetweenStations(stations, fromStation, toStation, trackSegments);
+    return { ...built, expectedDurationMin: estimateTheoreticalDurationMin(built.distanceKm, mode, 0) };
   }
-
   try {
     const lonlats = `${fromStation.longitude},${fromStation.latitude}|${toStation.longitude},${toStation.latitude}`;
-    const url = `${BROUTER_RAIL_URL}?lonlats=${lonlats}&profile=rail&alternativeidx=0&format=geojson`;
-    const res = await fetch(url);
+    const res = await fetch(`${BROUTER_RAIL_URL}?lonlats=${lonlats}&profile=rail&alternativeidx=0&format=geojson`);
     if (res.ok) {
       const geojson = await res.json();
       const feat = geojson?.features?.[0];
       const coords = feat?.geometry?.coordinates;
       const trackLenM = Number(feat?.properties?.['track-length']) || 0;
+      const totalTimeSec = Number(feat?.properties?.['total-time']) || 0;
       if (Array.isArray(coords) && coords.length >= 2) {
         const railPts = coords.map(([lng, lat]) => ({ latitude: Number(lat), longitude: Number(lng) }));
-        return projectStationsOnRailTrack(railPts, trackLenM, stations, fromStation, toStation);
+        const projected = projectStationsOnRailTrack(railPts, trackLenM, stations, fromStation, toStation);
+        return { ...projected, expectedDurationMin: estimateTheoreticalDurationMin(projected.distanceKm, mode, totalTimeSec) };
       }
     }
   } catch (_err) {}
-
-  return buildRouteBetweenStations(stations, fromStation, toStation, []);
+  const fallback = buildRouteBetweenStations(stations, fromStation, toStation, []);
+  return { ...fallback, expectedDurationMin: estimateTheoreticalDurationMin(fallback.distanceKm, mode, 0) };
 }

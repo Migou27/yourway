@@ -7,7 +7,6 @@ import LiquidGlassSurface from './LiquidGlassSurface';
 import { useTheme } from '../context/ThemeContext';
 import { radius } from '../theme/tokens';
 import { buildTrajectorySegments } from '../utils/deadReckoning';
-import { reportNativeMapLocation } from '../services/locationTask';
 import { triggerSelectionHaptic } from '../utils/haptics';
 
 const DEFAULT_DELTA = 0.015;
@@ -63,7 +62,6 @@ export default function ActivityMapCard({
         showsUserLocation={true}
         showsCompass={false}
         onPanDrag={() => { if (!isFreeCamera && typeof onEnterFreeMode === 'function') onEnterFreeMode(); }}
-        onUserLocationChange={(e) => { if (e?.nativeEvent?.coordinate) reportNativeMapLocation(e.nativeEvent.coordinate); }}
         userInterfaceStyle={isDark ? 'dark' : 'light'}
         initialRegion={{ latitude: center.latitude, longitude: center.longitude, latitudeDelta: DEFAULT_DELTA, longitudeDelta: DEFAULT_DELTA }}
       >

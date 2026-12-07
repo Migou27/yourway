@@ -12,7 +12,7 @@ function isValidCoord(pt) {
 export default function TransitStationSelectorView({
   networkTab, selectedLine, activeSlot, onSelectSlot, fromStation, toStation,
   onSwapStations, stationQuery, onChangeStationQuery, loadingStations,
-  filteredStations, onPickStation, computingRoute, previewRoute, onSave,
+  filteredStations, onPickStation, computingRoute, previewRoute, durationMin, onAdjustDuration, onSave,
 }) {
   const { colors, isDark } = useTheme();
   const accent = selectedLine?.color || colors.primary;
@@ -137,12 +137,28 @@ export default function TransitStationSelectorView({
               <Text style={[styles.computingText, { color: colors.textSecondary }]}>Calcul du tracé de la ligne...</Text>
             </View>
           ) : (
-            <Pressable onPress={onSave} accessible={true} accessibilityRole="button" accessibilityLabel={`Enregistrer le trajet de ${previewRoute.distanceKm} km`} style={[styles.saveBtn, { backgroundColor: colors.primary }]}>
-              <Ionicons name="checkmark-circle" size={20} color={onPrimary} />
-              <Text style={[styles.saveBtnText, { color: onPrimary }]}>
-                Enregistrer ({previewRoute.orderedStations?.length || 2} arrêts · {previewRoute.distanceKm} km)
-              </Text>
-            </Pressable>
+            <View style={styles.footerContent}>
+              {typeof onAdjustDuration === 'function' && (
+                <View style={styles.durationRow}>
+                  <Text style={[styles.durationLabel, { color: colors.textSecondary }]}>Durée théorique</Text>
+                  <View style={styles.durationControls}>
+                    <Pressable onPress={() => { triggerSelectionHaptic(); onAdjustDuration(-5); }} accessible={true} accessibilityRole="button" accessibilityLabel="Réduire la durée de 5 minutes" style={[styles.stepBtn, { backgroundColor: colors.surfaceSecondary }]}>
+                      <Text style={[styles.stepBtnText, { color: colors.text }]}>−5</Text>
+                    </Pressable>
+                    <Text style={[styles.durationVal, { color: colors.text }]}>~{durationMin || previewRoute.expectedDurationMin || 20} min</Text>
+                    <Pressable onPress={() => { triggerSelectionHaptic(); onAdjustDuration(5); }} accessible={true} accessibilityRole="button" accessibilityLabel="Augmenter la durée de 5 minutes" style={[styles.stepBtn, { backgroundColor: colors.surfaceSecondary }]}>
+                      <Text style={[styles.stepBtnText, { color: colors.text }]}>+5</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+              <Pressable onPress={onSave} accessible={true} accessibilityRole="button" accessibilityLabel={`Enregistrer le trajet de ${previewRoute.distanceKm} km`} style={[styles.saveBtn, { backgroundColor: colors.primary }]}>
+                <Ionicons name="checkmark-circle" size={20} color={onPrimary} />
+                <Text style={[styles.saveBtnText, { color: onPrimary }]}>
+                  Enregistrer ({previewRoute.distanceKm} km · ~{durationMin || previewRoute.expectedDurationMin || 20} min)
+                </Text>
+              </Pressable>
+            </View>
           )}
         </View>
       )}
@@ -154,29 +170,20 @@ const styles = StyleSheet.create({
   body: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
   selectedLineBanner: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 14, borderCurve: 'continuous', gap: 12, marginBottom: 10 },
   lineBadge: { minWidth: 46, height: 32, borderRadius: 9, borderCurve: 'continuous', paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center' },
-  lineBadgeText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
-  lineInfo: { flex: 1 },
-  lineName: { fontSize: 16, fontWeight: '700' },
-  lineMeta: { fontSize: 12, marginTop: 2 },
-  swapBtn: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
-  slotsRow: { flexDirection: 'row', gap: 10, marginBottom: 10 },
-  slotCard: { flex: 1, padding: 12, borderRadius: 14, borderCurve: 'continuous', borderWidth: 1.5 },
-  slotTitle: { fontSize: 11, fontWeight: '600', marginBottom: 4 },
-  slotValue: { fontSize: 15, fontWeight: '700' },
-  previewMapWrap: { height: 140, borderRadius: 16, borderCurve: 'continuous', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, marginBottom: 10 },
-  previewMap: { flex: 1 },
+  lineBadgeText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 }, lineInfo: { flex: 1 }, lineName: { fontSize: 16, fontWeight: '700' }, lineMeta: { fontSize: 12, marginTop: 2 },
+  swapBtn: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' }, slotsRow: { flexDirection: 'row', gap: 10, marginBottom: 10 },
+  slotCard: { flex: 1, padding: 12, borderRadius: 14, borderCurve: 'continuous', borderWidth: 1.5 }, slotTitle: { fontSize: 11, fontWeight: '600', marginBottom: 4 }, slotValue: { fontSize: 15, fontWeight: '700' },
+  previewMapWrap: { height: 140, borderRadius: 16, borderCurve: 'continuous', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, marginBottom: 10 }, previewMap: { flex: 1 },
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, minHeight: 46, borderRadius: 14, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, marginBottom: 10 },
-  searchInput: { flex: 1, fontSize: 15, paddingVertical: 10 },
-  loader: { marginVertical: 32 },
-  flexList: { flex: 1 },
-  listPad: { paddingBottom: 24, gap: 8 },
+  searchInput: { flex: 1, fontSize: 15, paddingVertical: 10 }, loader: { marginVertical: 32 }, flexList: { flex: 1 }, listPad: { paddingBottom: 24, gap: 8 },
   stationCard: { flexDirection: 'row', alignItems: 'center', padding: 13, borderRadius: 14, borderCurve: 'continuous', borderWidth: 1, gap: 12 },
-  stationDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 3 },
-  stationName: { fontSize: 15 },
+  stationDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 3 }, stationName: { fontSize: 15 },
   tagPill: { fontSize: 11, fontWeight: '700', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, overflow: 'hidden' },
-  footerBox: { paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth },
-  computingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 10 },
-  computingText: { fontSize: 14, fontWeight: '600' },
-  saveBtn: { minHeight: 52, borderRadius: 16, borderCurve: 'continuous', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
-  saveBtnText: { fontSize: 15, fontWeight: '700' },
+  footerBox: { paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth }, footerContent: { gap: 8 },
+  durationRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, durationLabel: { fontSize: 13, fontWeight: '600' },
+  durationControls: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  stepBtn: { minWidth: 44, minHeight: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 10 },
+  stepBtnText: { fontSize: 14, fontWeight: '700' }, durationVal: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'], minWidth: 64, textAlign: 'center' },
+  computingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 10 }, computingText: { fontSize: 14, fontWeight: '600' },
+  saveBtn: { minHeight: 52, borderRadius: 16, borderCurve: 'continuous', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }, saveBtnText: { fontSize: 15, fontWeight: '700' },
 });

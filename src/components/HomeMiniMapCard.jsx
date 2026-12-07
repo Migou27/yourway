@@ -7,7 +7,6 @@ import { useTheme } from '../context/ThemeContext';
 import { spacing, radius, typography } from '../theme/tokens';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import { buildTrajectorySegments } from '../utils/deadReckoning';
-import { reportNativeMapLocation } from '../services/locationTask';
 
 export default function HomeMiniMapCard({
   currentLocation,
@@ -48,9 +47,6 @@ export default function HomeMiniMapCard({
             ref={mapRef}
             style={styles.map}
             showsUserLocation={true}
-            onUserLocationChange={(e) => {
-              if (e?.nativeEvent?.coordinate) reportNativeMapLocation(e.nativeEvent.coordinate);
-            }}
             userInterfaceStyle={isDark ? 'dark' : 'light'}
             initialRegion={{
               latitude: centerTarget.latitude,

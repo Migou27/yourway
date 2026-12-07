@@ -21,16 +21,12 @@ export default function TransitRoutePickerModal({ visible, onClose, onConfirmRou
   const [lines, setLines] = useState([]);
   const [loadingLines, setLoadingLines] = useState(false);
   const [selectedLine, setSelectedLine] = useState(null);
-  const [stations, setStations] = useState([]);
-  const [trackSegments, setTrackSegments] = useState([]);
-  const [loadingStations, setLoadingStations] = useState(false);
-  const [stationQuery, setStationQuery] = useState('');
+  const [stations, setStations] = useState([]); const [trackSegments, setTrackSegments] = useState([]);
+  const [loadingStations, setLoadingStations] = useState(false); const [stationQuery, setStationQuery] = useState('');
   const [activeSlot, setActiveSlot] = useState('from');
-  const [fromStation, setFromStation] = useState(null);
-  const [toStation, setToStation] = useState(null);
-  const [previewRoute, setPreviewRoute] = useState(null);
-  const [computingRoute, setComputingRoute] = useState(false);
-  const [loadError, setLoadError] = useState('');
+  const [fromStation, setFromStation] = useState(null); const [toStation, setToStation] = useState(null);
+  const [previewRoute, setPreviewRoute] = useState(null); const [durationMin, setDurationMin] = useState(null);
+  const [computingRoute, setComputingRoute] = useState(false); const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     if (!visible || networkTab !== 'urban') return undefined;
@@ -57,14 +53,14 @@ export default function TransitRoutePickerModal({ visible, onClose, onConfirmRou
   }, [visible, networkTab, stationQuery]);
 
   useEffect(() => {
-    if (!fromStation || !toStation) { setPreviewRoute(null); setComputingRoute(false); return undefined; }
+    if (!fromStation || !toStation) { setPreviewRoute(null); setDurationMin(null); setComputingRoute(false); return undefined; }
     let active = true;
     setComputingRoute(true);
-    fetchExactRailRoute(fromStation, toStation, networkTab === 'sncf' ? [fromStation, toStation] : stations, networkTab === 'sncf' ? [] : trackSegments)
-      .then((res) => { if (active) { setPreviewRoute(res || null); setComputingRoute(false); } })
-      .catch(() => { if (active) { setPreviewRoute(null); setComputingRoute(false); } });
+    fetchExactRailRoute(fromStation, toStation, networkTab === 'sncf' ? [fromStation, toStation] : stations, networkTab === 'sncf' ? [] : trackSegments, selectedLine?.mode || 'Train')
+      .then((res) => { if (active) { setPreviewRoute(res || null); setDurationMin(res?.expectedDurationMin || null); setComputingRoute(false); } })
+      .catch(() => { if (active) { setPreviewRoute(null); setDurationMin(null); setComputingRoute(false); } });
     return () => { active = false; };
-  }, [fromStation, toStation, networkTab, stations, trackSegments]);
+  }, [fromStation, toStation, networkTab, stations, trackSegments, selectedLine]);
 
   const switchNetworkTab = (nextTab) => {
     triggerSelectionHaptic();
@@ -108,6 +104,7 @@ export default function TransitRoutePickerModal({ visible, onClose, onConfirmRou
       lineMode: selectedLine.mode, lineColor: selectedLine.color || colors.primary,
       fromStationName: fromStation.name, toStationName: toStation.name,
       stationCount: previewRoute.orderedStations?.length || 2, distanceKm: previewRoute.distanceKm || 0,
+      expectedDurationMin: durationMin || previewRoute.expectedDurationMin || null,
       stations: previewRoute.orderedStations || [fromStation, toStation], pathCoords: previewRoute.pathCoords || [],
     });
     setSelectedLine(null); setFromStation(null); setToStation(null); setPreviewRoute(null); setNetworkTab('urban'); onClose();
@@ -174,7 +171,8 @@ export default function TransitRoutePickerModal({ visible, onClose, onConfirmRou
             networkTab={networkTab} selectedLine={selectedLine} activeSlot={activeSlot} onSelectSlot={setActiveSlot}
             fromStation={fromStation} toStation={toStation} onSwapStations={() => { setFromStation(toStation); setToStation(fromStation); }}
             stationQuery={stationQuery} onChangeStationQuery={setStationQuery} loadingStations={loadingStations}
-            filteredStations={filteredStations} onPickStation={handlePickStation} computingRoute={computingRoute} previewRoute={previewRoute} onSave={handleSave}
+            filteredStations={filteredStations} onPickStation={handlePickStation} computingRoute={computingRoute} previewRoute={previewRoute}
+            durationMin={durationMin} onAdjustDuration={(delta) => setDurationMin((prev) => Math.max(2, Math.min(360, (prev || previewRoute?.expectedDurationMin || 20) + delta)))} onSave={handleSave}
           />
         )}
       </SafeAreaView>

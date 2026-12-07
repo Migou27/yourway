@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
 import { AppState } from 'react-native';
 import { isWithinWeeklySchedule, isInExclusionZone, getFirstAndLastActivity, getEffectiveDaySchedule, calculateHaversineDistance } from '../utils/trackingFilters';
-import { toLocalDateKey } from '../utils/locationQuality';
+import { toLocalDateKey, sanitizeDailyTripsMap } from '../utils/locationQuality';
 import { sendLocalTrackingNotification } from '../services/notificationService';
 import { startBackgroundLocationTracking, stopBackgroundLocationTracking, initForegroundLocationSession, processIncomingLocations, setForegroundTripListener, drainNativeBackgroundLocations, markTrackingBreak } from '../services/locationTask';
 import { readNativePedometerToday } from '../services/pedometerService';
@@ -45,7 +45,7 @@ export function TrackingProvider({ children, initialSchedule = DEFAULT_WEEKLY_SC
           if (loaded.schedule) setSchedule({ ...DEFAULT_WEEKLY_SCHEDULE, ...loaded.schedule, days: { ...DEFAULT_WEEKLY_SCHEDULE.days, ...(loaded.schedule.days || {}) } });
           if (Array.isArray(loaded.exclusionZones)) setExclusionZones(loaded.exclusionZones);
           if (Array.isArray(loaded.favoriteRoutes)) setFavoriteRoutes(loaded.favoriteRoutes);
-          if (loaded.dailyTripsMap) setDailyTripsMap(loaded.dailyTripsMap);
+          if (loaded.dailyTripsMap) setDailyTripsMap(sanitizeDailyTripsMap(loaded.dailyTripsMap));
           setIsStorageHydrated(true);
         });
       });

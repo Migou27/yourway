@@ -2,7 +2,7 @@ import * as TaskManager from 'expo-task-manager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { evaluateLocationPoint, getFirstAndLastActivity } from '../utils/trackingFilters';
 import { refineOrEstimatePoint, bridgeShortSignalGap, isMeaningfulDisplacement } from '../utils/deadReckoning';
-import { toLocalDateKey, getLastRealPoint, stripTrailingEstimatedPoints } from '../utils/locationQuality';
+import { toLocalDateKey, getLastRealPoint, stripTrailingEstimatedPoints, sanitizeDailyTripsMap, isNullIslandCoord } from '../utils/locationQuality';
 import { matchAndApplyTransitRoute } from '../utils/transitMatcher';
 import { STORAGE_KEYS, DEFAULT_WEEKLY_SCHEDULE } from './localStorageService';
 import { consumeNativeBackgroundLocations } from './nativeBgLocationService';
@@ -10,7 +10,6 @@ import { triggerSmartEncryptedSync, resetInactivitySyncTimer, checkDailyFixedSyn
 import { sendLocalTrackingNotification } from './notificationService';
 import {
   BACKGROUND_LOCATION_TASK,
-  getActiveRecordFix,
   checkLocationPermissionsStatus,
   startBackgroundLocationTracking,
   stopBackgroundLocationTracking,
@@ -40,10 +39,7 @@ export async function markTrackingBreak(reason = 'paused') {
 }
 
 export function reportNativeMapLocation(coord) {
-  if (!coord || typeof coord.latitude !== 'number' || typeof coord.longitude !== 'number') return;
-  const activeRecordFix = getActiveRecordFix();
-  if (activeRecordFix) activeRecordFix(coord, coord.timestamp || Date.now(), true);
-  else processIncomingLocations([{ coords: coord, timestamp: coord.timestamp || Date.now() }]);
+  if (isNullIslandCoord(coord)) return;
 }
 
 async function processBatchInternal(rawLocations = []) {
@@ -60,7 +56,7 @@ async function processBatchInternal(rawLocations = []) {
     const schedule = scheduleRaw ? JSON.parse(scheduleRaw) : DEFAULT_WEEKLY_SCHEDULE;
     const exclusionZones = zonesRaw ? JSON.parse(zonesRaw) : [];
     const favoriteRoutes = routesRaw ? JSON.parse(routesRaw) : [];
-    const dailyTripsMap = tripsRaw ? JSON.parse(tripsRaw) : {};
+    const dailyTripsMap = sanitizeDailyTripsMap(tripsRaw ? JSON.parse(tripsRaw) : {});
     const rules = {
       startHour: schedule.startHour, endHour: schedule.endHour,
       scheduleEnabled: schedule.enabled !== false, days: schedule.days || null, exclusionZones,
@@ -120,7 +116,7 @@ async function processBatchInternal(rawLocations = []) {
         pendingBreakDirty = true;
       } else if (!refined.isEstimated) {
         const transit = matchAndApplyTransitRoute(dayPoints, refined, favoriteRoutes, rules);
-        if (transit.matched && notificationsEnabled) {
+        if (transit.matched && !transit.isProgressive && notificationsEnabled) {
           sendLocalTrackingNotification('Trajet transport reconstitué', `${transit.route?.lineName || 'Ligne'} : ${transit.fromStation?.name} → ${transit.toStation?.name}`, '/(tabs)/activity');
         } else if (!transit.matched) {
           stripTrailingEstimatedPoints(dayPoints);

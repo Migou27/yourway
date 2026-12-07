@@ -23,8 +23,7 @@ const toDeg = (rad) => (rad * 180) / Math.PI;
 
 export function calculateBearing(fromCoord, toCoord) {
   if (!fromCoord || !toCoord) return 0;
-  const lat1 = toRad(fromCoord.latitude);
-  const lat2 = toRad(toCoord.latitude);
+  const lat1 = toRad(fromCoord.latitude), lat2 = toRad(toCoord.latitude);
   const dLon = toRad(toCoord.longitude - fromCoord.longitude);
   const y = Math.sin(dLon) * Math.cos(lat2);
   const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
@@ -32,13 +31,9 @@ export function calculateBearing(fromCoord, toCoord) {
 }
 
 export function extrapolateCoordinate(origin, distanceMeters, bearingDegrees) {
-  if (!origin || !distanceMeters || distanceMeters <= 0) {
-    return origin ? { latitude: origin.latitude, longitude: origin.longitude } : null;
-  }
-  const angDist = distanceMeters / EARTH_RADIUS_M;
-  const brng = toRad(bearingDegrees || 0);
-  const lat1 = toRad(origin.latitude);
-  const lon1 = toRad(origin.longitude);
+  if (!origin || !distanceMeters || distanceMeters <= 0) return origin ? { latitude: origin.latitude, longitude: origin.longitude } : null;
+  const angDist = distanceMeters / EARTH_RADIUS_M, brng = toRad(bearingDegrees || 0);
+  const lat1 = toRad(origin.latitude), lon1 = toRad(origin.longitude);
   const sinLat2 = Math.sin(lat1) * Math.cos(angDist) + Math.cos(lat1) * Math.sin(angDist) * Math.cos(brng);
   const lat2 = Math.asin(Math.max(-1, Math.min(1, sinLat2)));
   const lon2 = lon1 + Math.atan2(Math.sin(brng) * Math.sin(angDist) * Math.cos(lat1), Math.cos(angDist) - Math.sin(lat1) * sinLat2);
@@ -61,8 +56,9 @@ export function deriveKinematics(last, prev) {
 }
 
 export function refineOrEstimatePoint(rawPoint, historyPoints = []) {
+  const realPoints = (historyPoints || []).filter((p) => p && !p.isEstimated);
   const lastReal = getLastRealPoint(historyPoints);
-  const check = validateRawGpsFix(rawPoint, lastReal);
+  const check = validateRawGpsFix(rawPoint, lastReal, realPoints.slice(-25));
   if (!check.valid) return null;
 
   const accuracy = check.accuracy;
@@ -83,7 +79,6 @@ export function refineOrEstimatePoint(rawPoint, historyPoints = []) {
     return { latitude: rawPoint.latitude, longitude: rawPoint.longitude, timestamp, accuracy, isEstimated: accuracy > 200 };
   }
 
-  const realPoints = historyPoints.filter((p) => p && !p.isEstimated);
   const prevReal = realPoints.length >= 2 ? realPoints[realPoints.length - 2] : null;
   const { speed, heading } = deriveKinematics(lastReal, prevReal);
   const chordBearing = calculateBearing(lastReal, rawPoint);
@@ -102,20 +97,24 @@ export function refineOrEstimatePoint(rawPoint, historyPoints = []) {
 }
 
 export function estimateNextDeadReckoningPoint(historyPoints = [], nowMs = Date.now(), stepIndex = 1) {
-  if (!Array.isArray(historyPoints) || historyPoints.length === 0) return null;
+  if (!Array.isArray(historyPoints) || historyPoints.length === 0 || stepIndex > 4) return null;
   const last = historyPoints[historyPoints.length - 1];
   const realPoints = historyPoints.filter((p) => p && !p.isEstimated);
-  const anchor = realPoints.length > 0 ? realPoints[realPoints.length - 1] : last;
+  if (realPoints.length === 0) return null;
+  const anchor = realPoints[realPoints.length - 1];
   const prevAnchor = realPoints.length >= 2 ? realPoints[realPoints.length - 2] : null;
   const lastTimeMs = new Date(last.timestamp || last.timeMs || nowMs).getTime();
+  const anchorTimeMs = new Date(anchor.timestamp || anchor.timeMs || nowMs).getTime();
   const elapsedSec = (nowMs - lastTimeMs) / 1000;
-  if (elapsedSec < 10 || elapsedSec > 300) return null;
+  const totalBlindSec = (nowMs - anchorTimeMs) / 1000;
+  if (elapsedSec < 10 || elapsedSec > 120 || totalBlindSec > 180) return null;
 
   const { speed, heading } = deriveKinematics(anchor, prevAnchor);
-  if (speed < 0.5 || heading === null) return null;
+  if (speed < 0.8 || heading === null) return null;
 
-  const damping = Math.pow(0.9, Math.max(0, stepIndex - 1));
-  const stepDist = Math.min(1100, Math.max(8, speed * Math.min(elapsedSec, 25) * damping));
+  const damping = Math.pow(0.85, Math.max(0, stepIndex - 1));
+  const stepDist = Math.min(600, Math.max(8, speed * Math.min(elapsedSec, 20) * damping));
+  if (calculateHaversineDistance(anchor, last) + stepDist > 2200) return null;
   const coords = extrapolateCoordinate(last, stepDist, heading);
   if (!coords) return null;
 

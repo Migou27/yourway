@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getFirstAndLastActivity } from '../../src/utils/trackingFilters';
-import { validateRawGpsFix, isVoluntaryBreak, isTotalGpsLoss } from '../../src/utils/locationQuality';
+import { validateRawGpsFix, isVoluntaryBreak, isTotalGpsLoss, sanitizeDailyTripsMap } from '../../src/utils/locationQuality';
 import { refineOrEstimatePoint, buildTrajectorySegments } from '../../src/utils/deadReckoning';
 import { prepareTrajectory } from '../../src/utils/replayEngine';
+import { matchAndApplyTransitRoute } from '../../src/utils/transitMatcher';
+import { estimateTheoreticalDurationMin } from '../../src/services/transitService';
 import { processIncomingLocations } from '../../src/services/locationTask';
 import { STORAGE_KEYS } from '../../src/services/localStorageService';
 
@@ -100,5 +102,58 @@ describe('Tests Unitaires — Train/TGV, Qualité GPS & Coupures Volontaires', (
     expect(pts[1].breakBefore).toBe(true);
     expect(pts[1].breakReason).toBe('in_exclusion_zone');
     expect(pts.some((p) => Math.abs(p.longitude - 2.3800) < 0.001)).toBe(false);
+  });
+
+  test('5. Rejette Null Island (0, 0), purge le stockage corrompu et bloque un rebond Wi-Fi vers la gare de départ', () => {
+    const vernon = { latitude: 49.0912, longitude: 1.4785, accuracy: 15, timestamp: '2026-12-07T07:40:00.000Z' };
+    const mantes = { latitude: 48.9896, longitude: 1.7032, accuracy: 18, timestamp: '2026-12-07T08:00:00.000Z' };
+
+    // Null Island (0, 0) strictement rejeté
+    expect(validateRawGpsFix({ latitude: 0, longitude: 0, timestamp: '2026-12-07T08:05:00.000Z' }, mantes).valid).toBe(false);
+    const cleaned = sanitizeDailyTripsMap({ '2026-12-07': [vernon, { latitude: 0, longitude: 0, timestamp: '2026-12-07T08:01:00.000Z' }, mantes] });
+    expect(cleaned['2026-12-07'].length).toBe(2);
+
+    // Rebond Wi-Fi train vers Vernon 30s après Mantes -> rejeté (wifi_snapback ou impossible_jump)
+    const wifiBounce = { latitude: 49.0915, longitude: 1.4788, accuracy: 45, speed: 0, timestamp: '2026-12-07T08:00:30.000Z' };
+    expect(validateRawGpsFix(wifiBounce, mantes, [vernon, mantes]).valid).toBe(false);
+  });
+
+  test('6. Nomad Vernon -> Paris Saint-Lazare (~50 min) : détecté malgré perte GPS ou points bruités et durée théorique validée', () => {
+    const vernonSt = { id: 'sncf-vernon', name: 'Vernon - Giverny', latitude: 49.0912, longitude: 1.4785 };
+    const stLazare = { id: 'sncf-psl', name: 'Paris Saint-Lazare', latitude: 48.8763, longitude: 2.3254 };
+    const expectedMin = estimateTheoreticalDurationMin(80, 'Train', 3060);
+    expect(expectedMin).toBeGreaterThanOrEqual(45);
+    expect(expectedMin).toBeLessThanOrEqual(58);
+
+    const nomadRoute = {
+      id: 'fav-nomad', lineName: 'Train Nomad (Vernon - Paris)', lineMode: 'Train', enabled: true,
+      distanceKm: 80, expectedDurationMin: expectedMin,
+      stations: [vernonSt, stLazare],
+      pathCoords: [
+        { latitude: 49.0912, longitude: 1.4785, stationName: 'Vernon - Giverny' },
+        { latitude: 49.0400, longitude: 1.5900, stationName: 'Bonnières' },
+        { latitude: 48.9896, longitude: 1.7032, stationName: 'Mantes-la-Jolie' },
+        { latitude: 48.9320, longitude: 2.0400, stationName: 'Poissy' },
+        { latitude: 48.8763, longitude: 2.3254, stationName: 'Paris Saint-Lazare' },
+      ],
+    };
+
+    // Départ à 500 m de Vernon + 1 point GPS intermédiaire imprécis -> arrivée à 500 m de St-Lazare 52 min plus tard
+    const dayPoints = [
+      { latitude: 49.0950, longitude: 1.4785, accuracy: 20, timestamp: '2026-12-07T07:40:00.000Z', isEstimated: false },
+      { latitude: 48.9910, longitude: 1.7050, accuracy: 95, timestamp: '2026-12-07T08:02:00.000Z', isEstimated: false },
+    ];
+    const arrival = { latitude: 48.8805, longitude: 2.3254, accuracy: 20, timestamp: '2026-12-07T08:32:00.000Z', isEstimated: false };
+
+    const res = matchAndApplyTransitRoute(dayPoints, arrival, [nomadRoute]);
+    expect(res.matched).toBe(true);
+    expect(res.fromStation.name).toBe('Vernon - Giverny');
+    expect(res.toStation.name).toBe('Paris Saint-Lazare');
+    expect(dayPoints.filter((p) => p.isTransit).length).toBeGreaterThanOrEqual(4);
+
+    // Trajet trop long hors fenêtre (ex: 4h30 pour un trajet théorique de 51 min) -> rejeté
+    const tooSlow = [{ latitude: 49.0912, longitude: 1.4785, accuracy: 15, timestamp: '2026-12-07T07:00:00.000Z' }];
+    const lateArr = { latitude: 48.8763, longitude: 2.3254, accuracy: 15, timestamp: '2026-12-07T11:30:00.000Z' };
+    expect(matchAndApplyTransitRoute(tooSlow, lateArr, [nomadRoute]).matched).toBe(false);
   });
 });
