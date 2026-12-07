@@ -1,15 +1,16 @@
 -- ============================================================================
 -- YOURWAY - SCHÉMA SQL SUPABASE (MIROIR ZERO-KNOWLEDGE CHIFFRÉ E2EE, RLS & RGPD)
 -- ============================================================================
--- Les données sensibles (coordonnées GPS, zones d'exclusion, horaires, trajets)
--- sont chiffrées côté client sur l'iPhone dans `encrypted_payload` (format yw1:...).
+-- Les données sensibles (coordonnées GPS, zones d'exclusion, horaires, trajets
+-- favoris de transport) sont chiffrées côté client sur l'iPhone dans
+-- `encrypted_payload` (format yw1:...).
 -- La colonne `date` (YYYY-MM-DD) dans `daily_trips` reste en clair pour faciliter
 -- le tri, l'indexation d'upsert et le debug dev/BDD sans exposer la vie privée.
 -- ============================================================================
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
--- 1. TABLE : profiles (Préférences, planning et trajets favoris chiffrés E2EE)
+-- 1. TABLE : profiles (Horaires hebdomadaires et préférences chiffrés E2EE)
 CREATE TABLE IF NOT EXISTS public.profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -31,7 +32,17 @@ CREATE TABLE IF NOT EXISTS public.exclusion_zones (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 3. TABLE : daily_trips (Miroir quotidien : date en clair + payload GPS chiffré E2EE)
+-- 3. TABLE : favorite_routes (Transports favoris chiffrés E2EE)
+CREATE TABLE IF NOT EXISTS public.favorite_routes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  encrypted_payload TEXT NOT NULL,
+  enabled BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 4. TABLE : daily_trips (Miroir quotidien : date en clair + payload GPS chiffré E2EE)
 CREATE TABLE IF NOT EXISTS public.daily_trips (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -49,6 +60,7 @@ CREATE TABLE IF NOT EXISTS public.daily_trips (
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.exclusion_zones ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.favorite_routes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.daily_trips ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Users manage own data" ON public.profiles;
@@ -61,6 +73,13 @@ CREATE POLICY "Users manage own data"
 DROP POLICY IF EXISTS "Users manage own data" ON public.exclusion_zones;
 CREATE POLICY "Users manage own data"
   ON public.exclusion_zones
+  FOR ALL
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users manage own data" ON public.favorite_routes;
+CREATE POLICY "Users manage own data"
+  ON public.favorite_routes
   FOR ALL
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
@@ -80,7 +99,7 @@ CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 BEGIN
   INSERT INTO public.profiles (id, user_id)

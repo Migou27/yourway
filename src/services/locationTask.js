@@ -68,6 +68,7 @@ async function processBatchInternal(rawLocations = []) {
     let pendingBreakDirty = false;
     let hasChanges = false;
     let lastAcceptedPoint = null;
+    let completedTransitDateKey = null;
 
     for (const loc of rawLocations) {
       const coords = loc.coords || loc;
@@ -128,6 +129,9 @@ async function processBatchInternal(rawLocations = []) {
             transitNotifsDirty = true;
             sendLocalTrackingNotification('Trajet transport terminé', `${transit.route?.lineName || 'Ligne'} : ${transit.fromStation?.name} → ${transit.toStation?.name}`, '/(tabs)/activity');
           }
+          completedTransitDateKey = dateKey;
+        } else if (transit.matched && transit.isFinalJourneyMatch) {
+          completedTransitDateKey = dateKey;
         } else if (!transit.matched) {
           stripTrailingEstimatedPoints(dayPoints);
           const bridged = bridgeShortSignalGap(dayPoints, refined, rules);
@@ -151,6 +155,7 @@ async function processBatchInternal(rawLocations = []) {
       await AsyncStorage.setItem(STORAGE_KEYS.DAILY_TRIPS_MAP, JSON.stringify(dailyTripsMap));
       const todayKey = toLocalDateKey();
       getFirstAndLastActivity(dailyTripsMap[todayKey] || []);
+      if (completedTransitDateKey) triggerSmartEncryptedSync('transit_completed', completedTransitDateKey).catch(() => {});
       resetInactivitySyncTimer(todayKey);
       checkDailyFixedSyncCheckpoint().catch(() => {});
       if (foregroundTripListener) foregroundTripListener(dailyTripsMap, lastAcceptedPoint);

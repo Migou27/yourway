@@ -14,6 +14,7 @@ export default function CloudAccountSection({
 }) {
   const { colors, isDark } = useTheme();
   const [syncMessage, setSyncMessage] = useState('');
+  const [syncIsError, setSyncIsError] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [syncMeta, setSyncMeta] = useState({ pendingCount: 0, lastSyncAt: null, isCloudSyncEnabled: false });
 
@@ -28,13 +29,16 @@ export default function CloudAccountSection({
     try {
       const res = await onSyncNow();
       const nowTime = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-      const msg = res?.flushed > 0 ? `Sauvegarde terminée à ${nowTime}`
+      const hasErr = Boolean(res?.lastError || (res?.failed || 0) > 0 || res?.skippedReason === 'no_supabase_session' || res?.skippedReason === 'missing_vault_key');
+      const msg = user?.isDemo ? `Mode découverte actif (${nowTime})`
+        : hasErr ? `Erreur Cloud : ${res?.lastError || 'synchronisation refusée'}`
         : res?.skippedReason === 'offline' ? 'Hors connexion · sauvegarde mise en attente'
-        : user?.isDemo ? `Mode découverte actif (${nowTime})`
+        : res?.flushed > 0 ? `Sauvegarde terminée à ${nowTime}`
         : `Vos données sont à jour (${nowTime})`;
+      setSyncIsError(hasErr);
       setSyncMessage(msg);
       AccessibilityInfo.announceForAccessibility?.(msg);
-      triggerSuccessHaptic();
+      if (hasErr) triggerWarningHaptic(); else triggerSuccessHaptic();
     } finally { setIsBusy(false); }
   };
 
@@ -43,12 +47,16 @@ export default function CloudAccountSection({
     setIsBusy(true);
     try {
       const res = await onRestoreBackup();
+      const hasErr = !res?.restored;
       const msg = res?.restored
-        ? `Sauvegarde récupérée (${res.daysCount || 0} jour${res.daysCount > 1 ? 's' : ''})`
+        ? `Récupéré : ${res.daysCount || 0} j · ${res.zonesCount || 0} zone(s) · ${res.routesCount || 0} transport(s)`
+        : res?.reason === 'missing_vault_key' ? 'Reconnectez-vous pour déchiffrer votre sauvegarde.'
+        : res?.errorMessage ? `Erreur Cloud : ${res.errorMessage}`
         : 'Aucune sauvegarde disponible pour ce compte.';
+      setSyncIsError(hasErr);
       setSyncMessage(msg);
       AccessibilityInfo.announceForAccessibility?.(msg);
-      triggerSuccessHaptic();
+      if (hasErr) triggerWarningHaptic(); else triggerSuccessHaptic();
     } finally { setIsBusy(false); }
   };
 
@@ -135,7 +143,7 @@ export default function CloudAccountSection({
           </>
         )}
 
-        {Boolean(syncMessage) && <Text style={[styles.syncFeedback, { color: colors.walk || colors.success }]}>{syncMessage}</Text>}
+        {Boolean(syncMessage) && <Text style={[styles.syncFeedback, { color: syncIsError ? colors.danger : (colors.walk || colors.success) }]}>{syncMessage}</Text>}
 
         <View style={[styles.separator, { backgroundColor: colors.separator }]} />
         <Pressable onPress={() => { triggerSelectionHaptic(); onLogout(); }} accessible={true} accessibilityRole="button" accessibilityLabel="Se déconnecter" testID="logout-button" style={({ pressed }) => [styles.actionRow, { opacity: pressed ? 0.7 : 1 }]}>

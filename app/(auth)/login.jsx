@@ -23,7 +23,16 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
 
+  const closeAuthModal = () => {
+    if (typeof router.canDismiss === 'function' && router.canDismiss()) {
+      router.dismissAll();
+      return;
+    }
+    router.replace('/(tabs)');
+  };
+
   const handleLogin = async () => {
+    if (isAuthLoading) return;
     triggerLightHaptic();
     setErrorMsg(null);
     const { error, user } = await signIn(email, password);
@@ -35,14 +44,15 @@ export default function LoginScreen() {
       restoreFromCloud(user.id).catch(() => {});
     }
     triggerSuccessHaptic();
-    router.replace('/(tabs)');
+    closeAuthModal();
   };
 
   const handleDemoLogin = async () => {
+    if (isAuthLoading) return;
     triggerSuccessHaptic();
     setErrorMsg(null);
     await signInWithDemo();
-    router.replace('/(tabs)');
+    closeAuthModal();
   };
 
   return (

@@ -23,7 +23,16 @@ export default function RegisterScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
 
+  const closeAuthModal = () => {
+    if (typeof router.canDismiss === 'function' && router.canDismiss()) {
+      router.dismissAll();
+      return;
+    }
+    router.replace('/(tabs)');
+  };
+
   const handleRegister = async () => {
+    if (isAuthLoading) return;
     triggerLightHaptic();
     setErrorMsg(null);
     const { error, needsEmailConfirm } = await signUp(email, password, fullName);
@@ -35,12 +44,12 @@ export default function RegisterScreen() {
     if (needsEmailConfirm) {
       Alert.alert(
         'Vérifiez votre boîte e-mail',
-        'Votre compte chiffré est créé. Cliquez sur le lien de confirmation reçu par e-mail pour activer la sauvegarde Cloud.',
-        [{ text: 'OK', onPress: () => router.replace('/(tabs)') }]
+        'Votre compte chiffré est créé. Cliquez sur le lien de confirmation reçu par e-mail puis connectez-vous pour activer la sauvegarde Cloud.',
+        [{ text: 'OK', onPress: () => router.replace('/(auth)/login') }]
       );
       return;
     }
-    router.replace('/(tabs)');
+    closeAuthModal();
   };
 
   return (
