@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useMemo, useCallback, useState } from 'react';
+import React, { useRef, useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MapView, { Marker, Polyline } from 'react-native-maps';
@@ -6,12 +6,12 @@ import { Ionicons } from '@expo/vector-icons';
 import LiquidGlassSurface from './LiquidGlassSurface';
 import { useTheme } from '../context/ThemeContext';
 import { radius } from '../theme/tokens';
-import { computeBoundingRegion, computeTargetAltitude, computeLookAheadCenter, smoothCameraState } from '../utils/mapCameraMath';
+import { computeBoundingRegion } from '../utils/mapCameraMath';
+import { useHeroCamera } from '../hooks/useHeroCamera';
 import { triggerSelectionHaptic } from '../utils/haptics';
 
 const DEFAULT_DELTA = 0.014;
-const CAM_THROTTLE_MS = 250;
-const POLY_THROTTLE_MS = 95;
+const POLY_THROTTLE_MS = 50;
 
 const GhostTrackLayer = React.memo(function GhostTrackLayer({ segments, solidColor, dashedColor }) {
   return segments.map((seg, idx) => (
@@ -28,13 +28,12 @@ export default function ActivityMapCard({
   currentPosition, currentLocation, currentTimeFormatted, currentLabel,
   speedKmh = 0, bearing = 0, transportMode = 'walk', isPlaying = false,
   cameraMode = 'overview', onChangeCameraMode, fitSignal = 0,
+  flyInRequest = null, onFlyInComplete,
 }) {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const mapRef = useRef(null);
-  const lastCamTsRef = useRef(0);
-  const smoothedCamRef = useRef(null);
   const lastPolyTsRef = useRef(0);
   const [renderedActive, setRenderedActive] = useState(activeSegments);
 
@@ -54,43 +53,11 @@ export default function ActivityMapCard({
     }
   }, [activeSegments, isPlaying]);
 
-  const fitOverview = useCallback((animated = true) => {
-    if (!mapRef.current) return;
-    if (boundingRegion && boundingRegion.fitCoordinates.length >= 2 && typeof mapRef.current.fitToCoordinates === 'function') {
-      mapRef.current.fitToCoordinates(boundingRegion.fitCoordinates, {
-        edgePadding: { top: insets.top + 112, right: 36, bottom: insets.bottom + 188, left: 36 }, animated,
-      });
-      smoothedCamRef.current = null;
-      return;
-    }
-    if (typeof mapRef.current.animateToRegion === 'function') mapRef.current.animateToRegion(initialRegion, animated ? 380 : 0);
-  }, [boundingRegion, initialRegion, insets.top, insets.bottom]);
-
-  useEffect(() => { if (cameraMode === 'overview') fitOverview(true); }, [cameraMode, fitSignal, fitOverview]);
-
-  const moveCameraFollow = useCallback((force = false) => {
-    if (!currentPosition || !mapRef.current) return;
-    const now = Date.now();
-    if (!force && now - lastCamTsRef.current < CAM_THROTTLE_MS) return;
-    lastCamTsRef.current = now;
-    const targetAlt = computeTargetAltitude(speedKmh, transportMode);
-    const lookCenter = computeLookAheadCenter(currentPosition, bearing, isPlaying ? speedKmh : 0, targetAlt);
-    const nextState = force
-      ? { latitude: lookCenter.latitude, longitude: lookCenter.longitude, altitude: targetAlt }
-      : smoothCameraState(smoothedCamRef.current, { latitude: lookCenter.latitude, longitude: lookCenter.longitude, altitude: targetAlt });
-    smoothedCamRef.current = nextState;
-
-    if (typeof mapRef.current.animateCamera === 'function') {
-      mapRef.current.animateCamera({ center: { latitude: nextState.latitude, longitude: nextState.longitude }, altitude: nextState.altitude, pitch: 0 }, { duration: force ? 420 : 340 });
-    } else if (typeof mapRef.current.animateToRegion === 'function') {
-      const delta = Math.max(0.005, Math.min(0.45, nextState.altitude / 111000));
-      mapRef.current.animateToRegion({ latitude: nextState.latitude, longitude: nextState.longitude, latitudeDelta: delta, longitudeDelta: delta }, force ? 420 : 340);
-    }
-  }, [currentPosition, speedKmh, bearing, transportMode, isPlaying]);
-
-  useEffect(() => {
-    if (cameraMode === 'follow' && currentPosition) moveCameraFollow(false);
-  }, [cameraMode, currentPosition, moveCameraFollow]);
+  const { fitOverview, recenterNow } = useHeroCamera({
+    mapRef, boundingRegion, initialRegion, insets,
+    currentPosition, speedKmh, bearing, transportMode,
+    isPlaying, cameraMode, fitSignal, flyInRequest, onFlyInComplete,
+  });
 
   const onPrimary = colors.onPrimary || '#FFFFFF';
   const walkStroke = colors.walk || '#2ED598';
@@ -98,6 +65,7 @@ export default function ActivityMapCard({
   const transitStroke = colors.mapPolyline || '#2F8CFF';
   const transitHalo = colors.mapPolylineHalo || 'rgba(47, 140, 255, 0.28)';
   const isTransitNow = transportMode === 'transit' || transportMode === 'vehicle';
+  const controlsBottom = Math.max(12, insets.bottom + 4) + 186;
 
   return (
     <View style={[styles.mapContainer, { minHeight: Math.max(540, windowHeight - 75) }]}>
@@ -141,7 +109,7 @@ export default function ActivityMapCard({
         )}
       </MapView>
 
-      <View pointerEvents="box-none" style={[styles.controlsWrap, { bottom: Math.max(10, insets.bottom + 2) + 184 }]}>
+      <View pointerEvents="box-none" style={[styles.controlsWrap, { bottom: controlsBottom }]}>
         {allPoints.length > 1 && (
           <Pressable
             onPress={() => { triggerSelectionHaptic(); onChangeCameraMode?.('overview'); fitOverview(true); }}
@@ -154,7 +122,7 @@ export default function ActivityMapCard({
           </Pressable>
         )}
         <Pressable
-          onPress={() => { triggerSelectionHaptic(); onChangeCameraMode?.('follow'); moveCameraFollow(true); }}
+          onPress={() => { triggerSelectionHaptic(); onChangeCameraMode?.('follow'); recenterNow(); }}
           accessible={true} accessibilityRole="button"
           accessibilityLabel={cameraMode === 'free' ? 'Recentrer et activer le suivi auto' : 'Suivi caméra adaptatif'} testID="activity-recenter-btn"
           style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] }]}

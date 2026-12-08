@@ -136,18 +136,61 @@ export function computeLookAheadCenter(position, bearingDeg, speedKmh = 0, altit
 }
 
 /**
- * Lisse la cible caméra (position + altitude asymétrique : dézoom rapide, zoom doux).
+ * Easing cubique doux pour le zoom initial rapide (fly-in).
  */
-export function smoothCameraState(prev, target) {
+export function easeInOutCubic(t) {
+  const clamped = Math.max(0, Math.min(1, Number(t) || 0));
+  return clamped < 0.5
+    ? 4 * clamped * clamped * clamped
+    : 1 - Math.pow(-2 * clamped + 2, 3) / 2;
+}
+
+/**
+ * Interpole une caméra entre deux états (centre linéaire + altitude logarithmique
+ * pour une vitesse de zoom optiquement constante).
+ */
+export function interpolateCameraFlyIn(fromCam, toCam, rawT) {
+  if (!fromCam || !toCam) return toCam || fromCam;
+  const e = easeInOutCubic(rawT);
+  const safeFromAlt = Math.max(250, Number(fromCam.altitude) || 2000);
+  const safeToAlt = Math.max(250, Number(toCam.altitude) || 1200);
+  const logAlt = Math.log(safeFromAlt) + (Math.log(safeToAlt) - Math.log(safeFromAlt)) * e;
+  return {
+    latitude: fromCam.latitude + (toCam.latitude - fromCam.latitude) * e,
+    longitude: fromCam.longitude + (toCam.longitude - fromCam.longitude) * e,
+    altitude: Math.round(Math.exp(logAlt)),
+  };
+}
+
+/**
+ * Filtrage exponentiel continu (indépendant du framerate) pour le suivi caméra
+ * 60 fps sans à-coups. Altitude lissée en espace logarithmique (dézoom rapide,
+ * re-zoom doux).
+ */
+export function stepCameraFollow(prev, target, dtSec = 0.016) {
   if (!prev || !target) return target;
   const distJumpM = calculateHaversineDistance(prev, target);
-  if (distJumpM > 8000) return target;
+  if (distJumpM > 15000) return target;
 
-  const posAlpha = 0.34;
-  const altAlpha = target.altitude > prev.altitude ? 0.32 : 0.14;
+  const dt = Math.max(0.004, Math.min(0.1, Number(dtSec) || 0.016));
+  const posAlpha = 1 - Math.exp(-dt / 0.14);
+  const altTau = target.altitude > prev.altitude ? 0.22 : 0.45;
+  const altAlpha = 1 - Math.exp(-dt / altTau);
+
+  const safePrevAlt = Math.max(250, Number(prev.altitude) || 1200);
+  const safeTargetAlt = Math.max(250, Number(target.altitude) || 1200);
+  const nextAlt = Math.exp(Math.log(safePrevAlt) + (Math.log(safeTargetAlt) - Math.log(safePrevAlt)) * altAlpha);
+
   return {
     latitude: prev.latitude + (target.latitude - prev.latitude) * posAlpha,
     longitude: prev.longitude + (target.longitude - prev.longitude) * posAlpha,
-    altitude: Math.round(prev.altitude + (target.altitude - prev.altitude) * altAlpha),
+    altitude: Math.round(nextAlt),
   };
+}
+
+/**
+ * Lisse la cible caméra (compatibilité pas fixe).
+ */
+export function smoothCameraState(prev, target) {
+  return stepCameraFollow(prev, target, 0.08);
 }

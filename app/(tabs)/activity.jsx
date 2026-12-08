@@ -26,9 +26,12 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
   const [selectedDateKey, setSelectedDateKey] = useState(null);
   const [progress, setProgress] = useState(1);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isFocusing, setIsFocusing] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [cameraMode, setCameraMode] = useState('overview');
   const [fitSignal, setFitSignal] = useState(0);
+  const [flyInRequest, setFlyInRequest] = useState(null);
+  const activeFlyIdRef = useRef(null);
   const progressRef = useRef(1);
   progressRef.current = progress;
 
@@ -74,16 +77,34 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
     [{ text: 'Plus tard', style: 'cancel' }, { text: 'Créer un compte', onPress: () => router.push('/(auth)/register') }]
   ), [router]);
 
+  const cancelPendingFocus = useCallback(() => {
+    activeFlyIdRef.current = null;
+    setIsFocusing(false);
+    setFlyInRequest(null);
+  }, []);
+
+  const handleFlyInComplete = useCallback((completedId) => {
+    if (completedId !== activeFlyIdRef.current) return;
+    activeFlyIdRef.current = null;
+    setIsFocusing(false);
+    setIsPlaying(true);
+  }, []);
+
+  const handleChangeCameraMode = useCallback((nextMode) => {
+    if (nextMode === 'free' || nextMode === 'overview') cancelPendingFocus();
+    setCameraMode(nextMode);
+  }, [cancelPendingFocus]);
+
   const handleSelectPeriod = useCallback((option) => {
     triggerSelectionHaptic();
     if (option.cloudOnly && !isAuthenticated) { promptCloudAccount('Historique mensuel'); return; }
-    setIsPlaying(false); setSelectedPeriod(option.key); setProgress(1); setCameraMode('overview'); setFitSignal((v) => v + 1);
-  }, [isAuthenticated, promptCloudAccount]);
+    cancelPendingFocus(); setIsPlaying(false); setSelectedPeriod(option.key); setProgress(1); setCameraMode('overview'); setFitSignal((v) => v + 1);
+  }, [isAuthenticated, promptCloudAccount, cancelPendingFocus]);
 
   const handleSelectDate = useCallback((dateStr) => {
     triggerSelectionHaptic();
-    setIsPlaying(false); setSelectedDateKey(dateStr); setProgress(1); setCameraMode('overview'); setFitSignal((v) => v + 1);
-  }, []);
+    cancelPendingFocus(); setIsPlaying(false); setSelectedDateKey(dateStr); setProgress(1); setCameraMode('overview'); setFitSignal((v) => v + 1);
+  }, [cancelPendingFocus]);
 
   const handleExportTrip = useCallback(() => {
     triggerLightHaptic();
@@ -112,7 +133,8 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
             currentPosition={frame.currentPosition} currentLocation={currentLocation}
             currentTimeFormatted={frame.currentTimeFormatted} currentLabel={frame.currentLabel}
             speedKmh={frame.speedKmh} bearing={frame.bearing} transportMode={frame.transportMode}
-            isPlaying={isPlaying} cameraMode={cameraMode} onChangeCameraMode={setCameraMode} fitSignal={fitSignal}
+            isPlaying={isPlaying} cameraMode={cameraMode} onChangeCameraMode={handleChangeCameraMode}
+            fitSignal={fitSignal} flyInRequest={flyInRequest} onFlyInComplete={handleFlyInComplete}
           />
 
           <ActivityTopOverlay
@@ -121,16 +143,27 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
             onSelectPeriod={handleSelectPeriod} onSelectDate={handleSelectDate} onExportTrip={handleExportTrip}
           />
 
-          <View pointerEvents="box-none" style={[styles.bottomFloatingWrap, { bottom: Math.max(10, insets.bottom + 2) + 68 }]}>
+          <View pointerEvents="box-none" style={[styles.bottomFloatingWrap, { bottom: Math.max(12, insets.bottom + 4) + 78 }]}>
             <HeroPathScrubber
               progress={progress}
-              onSeek={(ratio) => { if (isPlaying) setIsPlaying(false); setProgress(ratio); if (cameraMode === 'overview') setCameraMode('follow'); }}
-              isPlaying={isPlaying}
+              onSeek={(ratio) => { cancelPendingFocus(); if (isPlaying) setIsPlaying(false); setProgress(ratio); if (cameraMode === 'overview') setCameraMode('follow'); }}
+              isPlaying={isPlaying || isFocusing}
               onTogglePlay={() => {
-                if (isPlaying) { setIsPlaying(false); return; }
-                if (progress >= 0.99) setProgress(0);
+                if (isPlaying || isFocusing) { cancelPendingFocus(); setIsPlaying(false); return; }
+                const restarting = progress >= 0.99;
+                const startProgress = restarting ? 0 : progress;
+                if (restarting) { progressRef.current = 0; setProgress(0); }
+                const startFrame = computeReplayFrame(preparedTrajectory, startProgress);
+                const needsInitialZoom = cameraMode !== 'follow' || restarting;
                 setCameraMode('follow');
-                setIsPlaying(true);
+                if (needsInitialZoom && startFrame.currentPosition) {
+                  const id = Date.now();
+                  activeFlyIdRef.current = id;
+                  setIsFocusing(true);
+                  setFlyInRequest({ id, position: startFrame.currentPosition, speedKmh: startFrame.speedKmh, transportMode: startFrame.transportMode });
+                } else {
+                  setIsPlaying(true);
+                }
               }}
               playbackSpeed={playbackSpeed}
               onCycleSpeed={() => setPlaybackSpeed((p) => SPEED_OPTIONS[(SPEED_OPTIONS.indexOf(p) + 1) % SPEED_OPTIONS.length])}

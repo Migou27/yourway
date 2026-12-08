@@ -1,0 +1,188 @@
+import { useRef, useEffect, useCallback } from 'react';
+import {
+  computeTargetAltitude,
+  computeLookAheadCenter,
+  interpolateCameraFlyIn,
+  stepCameraFollow,
+} from '../utils/mapCameraMath';
+
+const MIN_FRAME_INTERVAL_MS = 14; // Cap fluide 60 fps (évite de saturer MapKit sur ProMotion 120 Hz)
+
+function applyCameraInstant(mapInstance, cam) {
+  if (!mapInstance || !cam) return;
+  if (typeof mapInstance.setCamera === 'function') {
+    mapInstance.setCamera({
+      center: { latitude: cam.latitude, longitude: cam.longitude },
+      altitude: cam.altitude,
+      pitch: 0,
+    });
+    return;
+  }
+  if (typeof mapInstance.animateCamera === 'function') {
+    mapInstance.animateCamera({ center: { latitude: cam.latitude, longitude: cam.longitude }, altitude: cam.altitude, pitch: 0 }, { duration: 0 });
+  }
+}
+
+async function resolveStartCamera(mapInstance, fallbackCam, boundingRegion, targetCam) {
+  if (mapInstance && typeof mapInstance.getCamera === 'function') {
+    try {
+      const live = await mapInstance.getCamera();
+      if (live?.center && typeof live.center.latitude === 'number' && typeof live.altitude === 'number' && live.altitude > 50) {
+        return { latitude: live.center.latitude, longitude: live.center.longitude, altitude: live.altitude };
+      }
+    } catch (_err) {
+      // Fallback silencieux sur l'estimation locale
+    }
+  }
+  if (fallbackCam) return fallbackCam;
+  if (boundingRegion) {
+    const estAlt = Math.max(1500, Math.min(260000, Math.round((boundingRegion.spanMeters || 2000) * 2.4)));
+    return { latitude: boundingRegion.latitude, longitude: boundingRegion.longitude, altitude: estAlt };
+  }
+  return targetCam;
+}
+
+/**
+ * Pilote Apple Maps (MapKit) à 60 fps via setCamera pour :
+ * 1) un zoom initial rapide (fly-in ~380 ms) avant le départ du tracé,
+ * 2) un suivi continu ultra-fluide sans à-coups d'ease-in-out.
+ */
+export function useHeroCamera({
+  mapRef, boundingRegion, initialRegion, insets,
+  currentPosition, speedKmh, bearing, transportMode,
+  isPlaying, cameraMode, fitSignal, flyInRequest, onFlyInComplete,
+}) {
+  const camStateRef = useRef(null);
+  const flyRunIdRef = useRef(0);
+  const flyRafRef = useRef(null);
+  const isFlyingInRef = useRef(false);
+  const onFlyInCompleteRef = useRef(onFlyInComplete);
+  onFlyInCompleteRef.current = onFlyInComplete;
+
+  const targetRef = useRef({ currentPosition, speedKmh, bearing, transportMode });
+  targetRef.current = { currentPosition, speedKmh, bearing, transportMode };
+
+  const cancelFlyIn = useCallback(() => {
+    flyRunIdRef.current += 1;
+    isFlyingInRef.current = false;
+    if (flyRafRef.current !== null) {
+      cancelAnimationFrame(flyRafRef.current);
+      flyRafRef.current = null;
+    }
+  }, []);
+
+  const fitOverview = useCallback((animated = true) => {
+    cancelFlyIn();
+    if (!mapRef.current) return;
+    if (boundingRegion && boundingRegion.fitCoordinates.length >= 2 && typeof mapRef.current.fitToCoordinates === 'function') {
+      mapRef.current.fitToCoordinates(boundingRegion.fitCoordinates, {
+        edgePadding: { top: insets.top + 112, right: 36, bottom: insets.bottom + 200, left: 36 },
+        animated,
+      });
+      camStateRef.current = null;
+      return;
+    }
+    if (typeof mapRef.current.animateToRegion === 'function') {
+      mapRef.current.animateToRegion(initialRegion, animated ? 340 : 0);
+    }
+  }, [boundingRegion, cancelFlyIn, initialRegion, insets.bottom, insets.top, mapRef]);
+
+  const startFlyIn = useCallback((position, targetSpeed, targetMode, customDurationMs, completeId = null) => {
+    if (!position || !mapRef.current) {
+      if (completeId !== null) onFlyInCompleteRef.current?.(completeId);
+      return;
+    }
+    cancelFlyIn();
+    const runId = flyRunIdRef.current;
+    isFlyingInRef.current = true;
+    const targetAlt = computeTargetAltitude(targetSpeed, targetMode);
+    const toCam = { latitude: position.latitude, longitude: position.longitude, altitude: targetAlt };
+
+    resolveStartCamera(mapRef.current, camStateRef.current, boundingRegion, toCam).then((fromCam) => {
+      if (runId !== flyRunIdRef.current) return;
+      const altRatio = Math.max(fromCam.altitude, toCam.altitude) / Math.max(250, Math.min(fromCam.altitude, toCam.altitude));
+      const durationMs = customDurationMs || (altRatio < 1.6 ? 260 : 380);
+      let startTs = null;
+      let lastApplyTs = 0;
+
+      const step = (nowTs) => {
+        if (runId !== flyRunIdRef.current) return;
+        if (startTs === null) startTs = nowTs;
+        const rawT = Math.min(1, (nowTs - startTs) / durationMs);
+        if (rawT >= 1 || nowTs - lastApplyTs >= MIN_FRAME_INTERVAL_MS) {
+          lastApplyTs = nowTs;
+          const nextCam = rawT >= 1 ? toCam : interpolateCameraFlyIn(fromCam, toCam, rawT);
+          camStateRef.current = nextCam;
+          applyCameraInstant(mapRef.current, nextCam);
+        }
+        if (rawT >= 1) {
+          flyRafRef.current = null;
+          isFlyingInRef.current = false;
+          if (completeId !== null) onFlyInCompleteRef.current?.(completeId);
+          return;
+        }
+        flyRafRef.current = requestAnimationFrame(step);
+      };
+      flyRafRef.current = requestAnimationFrame(step);
+    });
+  }, [boundingRegion, cancelFlyIn, mapRef]);
+
+  useEffect(() => {
+    if (cameraMode === 'overview') fitOverview(true);
+    else if (cameraMode === 'free') cancelFlyIn();
+  }, [cameraMode, fitSignal, fitOverview, cancelFlyIn]);
+
+  useEffect(() => {
+    if (!flyInRequest?.id || !flyInRequest.position) return;
+    startFlyIn(flyInRequest.position, flyInRequest.speedKmh, flyInRequest.transportMode, flyInRequest.durationMs, flyInRequest.id);
+  }, [flyInRequest, startFlyIn]);
+
+  useEffect(() => {
+    if (cameraMode !== 'follow' || !isPlaying) return undefined;
+    let rafId = null;
+    let lastTs = null;
+    let lastApplyTs = 0;
+
+    const tick = (nowTs) => {
+      if (lastTs === null) lastTs = nowTs;
+      const dtSec = Math.min(0.08, Math.max(0.004, (nowTs - lastTs) / 1000));
+      lastTs = nowTs;
+
+      if (!isFlyingInRef.current && mapRef.current) {
+        const { currentPosition: pos, speedKmh: spd, bearing: brg, transportMode: mode } = targetRef.current;
+        if (pos) {
+          const targetAlt = computeTargetAltitude(spd, mode);
+          const lookCenter = computeLookAheadCenter(pos, brg, spd, targetAlt);
+          const targetCam = { latitude: lookCenter.latitude, longitude: lookCenter.longitude, altitude: targetAlt };
+          const nextCam = stepCameraFollow(camStateRef.current, targetCam, dtSec);
+          camStateRef.current = nextCam;
+          if (nowTs - lastApplyTs >= MIN_FRAME_INTERVAL_MS) {
+            lastApplyTs = nowTs;
+            applyCameraInstant(mapRef.current, nextCam);
+          }
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => { if (rafId !== null) cancelAnimationFrame(rafId); };
+  }, [cameraMode, isPlaying, mapRef]);
+
+  useEffect(() => {
+    if (cameraMode !== 'follow' || isPlaying || isFlyingInRef.current || !currentPosition || !mapRef.current) return;
+    const targetAlt = computeTargetAltitude(speedKmh, transportMode);
+    const nextCam = stepCameraFollow(camStateRef.current, { latitude: currentPosition.latitude, longitude: currentPosition.longitude, altitude: targetAlt }, 0.09);
+    camStateRef.current = nextCam;
+    applyCameraInstant(mapRef.current, nextCam);
+  }, [cameraMode, isPlaying, currentPosition, speedKmh, transportMode, mapRef]);
+
+  useEffect(() => cancelFlyIn, [cancelFlyIn]);
+
+  const recenterNow = useCallback(() => {
+    if (!currentPosition) return;
+    startFlyIn(currentPosition, speedKmh, transportMode, 300, null);
+  }, [currentPosition, speedKmh, startFlyIn, transportMode]);
+
+  return { fitOverview, recenterNow, cancelFlyIn };
+}

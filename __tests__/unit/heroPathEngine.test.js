@@ -4,6 +4,8 @@ import {
   computeTargetAltitude,
   computeLookAheadCenter,
   smoothCameraState,
+  interpolateCameraFlyIn,
+  stepCameraFollow,
 } from '../../src/utils/mapCameraMath';
 import { prepareTrajectory, computeReplayFrame } from '../../src/utils/replayEngine';
 
@@ -36,7 +38,8 @@ describe('Moteur Hero’s Path — caméra adaptative, vitesse & performances', 
 
     const zoomOut = smoothCameraState({ latitude: 48.85, longitude: 2.35, altitude: 1000 }, { latitude: 48.86, longitude: 2.35, altitude: 11000 });
     const zoomIn = smoothCameraState({ latitude: 48.85, longitude: 2.35, altitude: 11000 }, { latitude: 48.86, longitude: 2.35, altitude: 1000 });
-    expect(Math.abs(zoomOut.altitude - 1000)).toBeGreaterThan(Math.abs(zoomIn.altitude - 11000));
+    // En zoom optique (échelle logarithmique), le dézoom est plus rapide que le re-zoom
+    expect(Math.log(zoomOut.altitude / 1000)).toBeGreaterThan(Math.log(11000 / zoomIn.altitude));
   });
 
   test('3. computeBoundingRegion encadre correctement un trajet multi-villes Vernon → Paris', () => {
@@ -80,5 +83,26 @@ describe('Moteur Hero’s Path — caméra adaptative, vitesse & performances', 
     expect(midFrame.transportMode).toBe('transit');
     expect(midFrame.speedKmh).toBeGreaterThan(60);
     expect(midFrame.activeSegments.length).toBeGreaterThanOrEqual(2);
+  });
+
+  test('5. interpolateCameraFlyIn et stepCameraFollow assurent un zoom log et un suivi 60 fps sans à-coups', () => {
+    const overviewCam = { latitude: 48.98, longitude: 1.90, altitude: 100000 };
+    const startCam = { latitude: 49.086, longitude: 1.484, altitude: 1000 };
+
+    const atStart = interpolateCameraFlyIn(overviewCam, startCam, 0);
+    const atHalf = interpolateCameraFlyIn(overviewCam, startCam, 0.5);
+    const atEnd = interpolateCameraFlyIn(overviewCam, startCam, 1);
+
+    expect(atStart.altitude).toBe(100000);
+    // À mi-chemin en espace logarithmique entre 100 000 m et 1 000 m, on est à ~10 000 m (et non 50 500 m linéaire)
+    expect(atHalf.altitude).toBeCloseTo(10000, -2);
+    expect(atEnd).toEqual(startCam);
+
+    // Suivi continu 60 fps : monotone, progressif, et plus rapide au dézoom qu'au re-zoom
+    const step1 = stepCameraFollow({ latitude: 49.086, longitude: 1.484, altitude: 1000 }, { latitude: 49.09, longitude: 1.49, altitude: 10000 }, 0.016);
+    const step2 = stepCameraFollow(step1, { latitude: 49.09, longitude: 1.49, altitude: 10000 }, 0.016);
+    expect(step1.latitude).toBeGreaterThan(49.086);
+    expect(step2.latitude).toBeGreaterThan(step1.latitude);
+    expect(step2.altitude).toBeGreaterThan(step1.altitude);
   });
 });
