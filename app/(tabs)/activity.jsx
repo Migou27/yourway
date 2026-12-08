@@ -14,7 +14,7 @@ import { prepareTrajectory, computeReplayFrame } from '../../src/utils/replayEng
 import { exportAndShareTrip } from '../../src/services/tripExportService';
 import { triggerSelectionHaptic, triggerLightHaptic } from '../../src/utils/haptics';
 
-const SPEED_OPTIONS = [0.5, 1, 2, 4];
+const SPEED_OPTIONS = [1, 1.5, 2];
 
 export default function ActivityScreen({ isLoading: propLoading, isError: propError, isEmpty: propEmpty, isOffline: propOffline }) {
   const { colors, isDark } = useTheme();
@@ -86,6 +86,7 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
   const handleFlyInComplete = useCallback((completedId) => {
     if (completedId !== activeFlyIdRef.current) return;
     activeFlyIdRef.current = null;
+    setFlyInRequest(null);
     setIsFocusing(false);
     setIsPlaying(true);
   }, []);

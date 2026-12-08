@@ -1,34 +1,20 @@
 import { useRef, useEffect, useCallback } from 'react';
-import {
-  computeTargetAltitude,
-  interpolateCameraFlyIn,
-  stepCameraFollow,
-} from '../utils/mapCameraMath';
+import { computeTargetAltitude, interpolateCameraFlyIn, stepCameraFollow } from '../utils/mapCameraMath';
 
 const MIN_FRAME_INTERVAL_MS = 14; // Cap fluide 60 fps
 
 function hasCameraMoved(prev, next) {
   if (!prev || !next) return true;
-  return (
-    Math.abs(next.latitude - prev.latitude) >= 0.000003
+  return Math.abs(next.latitude - prev.latitude) >= 0.000003
     || Math.abs(next.longitude - prev.longitude) >= 0.000003
-    || Math.abs(next.altitude - prev.altitude) >= 8
-  );
+    || Math.abs(next.altitude - prev.altitude) >= 8;
 }
 
 function applyCameraInstant(mapInstance, cam) {
   if (!mapInstance || !cam) return;
-  if (typeof mapInstance.setCamera === 'function') {
-    mapInstance.setCamera({
-      center: { latitude: cam.latitude, longitude: cam.longitude },
-      altitude: cam.altitude,
-      pitch: 0,
-    });
-    return;
-  }
-  if (typeof mapInstance.animateCamera === 'function') {
-    mapInstance.animateCamera({ center: { latitude: cam.latitude, longitude: cam.longitude }, altitude: cam.altitude, pitch: 0 }, { duration: 0 });
-  }
+  const payload = { center: { latitude: cam.latitude, longitude: cam.longitude }, altitude: cam.altitude, pitch: 0 };
+  if (typeof mapInstance.setCamera === 'function') { mapInstance.setCamera(payload); return; }
+  if (typeof mapInstance.animateCamera === 'function') mapInstance.animateCamera(payload, { duration: 0 });
 }
 
 async function resolveStartCamera(mapInstance, fallbackCam, boundingRegion, targetCam) {
@@ -38,9 +24,7 @@ async function resolveStartCamera(mapInstance, fallbackCam, boundingRegion, targ
       if (live?.center && typeof live.center.latitude === 'number' && typeof live.altitude === 'number' && live.altitude > 50) {
         return { latitude: live.center.latitude, longitude: live.center.longitude, altitude: live.altitude };
       }
-    } catch (_err) {
-      // Fallback silencieux sur l'estimation locale
-    }
+    } catch (_err) { /* fallback estimation locale */ }
   }
   if (fallbackCam) return fallbackCam;
   if (boundingRegion) {
@@ -50,11 +34,7 @@ async function resolveStartCamera(mapInstance, fallbackCam, boundingRegion, targ
   return targetCam;
 }
 
-/**
- * Pilote Apple Maps (MapKit) à 60 fps via setCamera :
- * 1) fly-in rapide (~360 ms) avant le démarrage du parcours,
- * 2) suivi calme avec laisse souple (dead-zone) et altitude pré-lissée synchro avec le point.
- */
+/** Pilote Apple Maps à 60 fps (fly-in initial doux + suivi calme avec laisse souple). */
 export function useHeroCamera({
   mapRef, boundingRegion, initialRegion, insets,
   currentPosition, speedKmh, transportMode, targetAltitude,
@@ -64,6 +44,11 @@ export function useHeroCamera({
   const flyRunIdRef = useRef(0);
   const flyRafRef = useRef(null);
   const isFlyingInRef = useRef(false);
+  const lastHandledFlyIdRef = useRef(null);
+  const boundingRegionRef = useRef(boundingRegion);
+  boundingRegionRef.current = boundingRegion;
+  const initialRegionRef = useRef(initialRegion);
+  initialRegionRef.current = initialRegion;
   const onFlyInCompleteRef = useRef(onFlyInComplete);
   onFlyInCompleteRef.current = onFlyInComplete;
 
@@ -82,8 +67,9 @@ export function useHeroCamera({
   const fitOverview = useCallback((animated = true) => {
     cancelFlyIn();
     if (!mapRef.current) return;
-    if (boundingRegion && boundingRegion.fitCoordinates.length >= 2 && typeof mapRef.current.fitToCoordinates === 'function') {
-      mapRef.current.fitToCoordinates(boundingRegion.fitCoordinates, {
+    const region = boundingRegionRef.current;
+    if (region && region.fitCoordinates.length >= 2 && typeof mapRef.current.fitToCoordinates === 'function') {
+      mapRef.current.fitToCoordinates(region.fitCoordinates, {
         edgePadding: { top: insets.top + 112, right: 36, bottom: insets.bottom + 200, left: 36 },
         animated,
       });
@@ -91,9 +77,9 @@ export function useHeroCamera({
       return;
     }
     if (typeof mapRef.current.animateToRegion === 'function') {
-      mapRef.current.animateToRegion(initialRegion, animated ? 340 : 0);
+      mapRef.current.animateToRegion(initialRegionRef.current, animated ? 340 : 0);
     }
-  }, [boundingRegion, cancelFlyIn, initialRegion, insets.bottom, insets.top, mapRef]);
+  }, [cancelFlyIn, insets.bottom, insets.top, mapRef]);
 
   const startFlyIn = useCallback((position, targetAlt, customDurationMs, completeId = null) => {
     if (!position || !mapRef.current) {
@@ -105,7 +91,7 @@ export function useHeroCamera({
     isFlyingInRef.current = true;
     const toCam = { latitude: position.latitude, longitude: position.longitude, altitude: targetAlt || 1150 };
 
-    resolveStartCamera(mapRef.current, camStateRef.current, boundingRegion, toCam).then((fromCam) => {
+    resolveStartCamera(mapRef.current, camStateRef.current, boundingRegionRef.current, toCam).then((fromCam) => {
       if (runId !== flyRunIdRef.current) return;
       const altRatio = Math.max(fromCam.altitude, toCam.altitude) / Math.max(250, Math.min(fromCam.altitude, toCam.altitude));
       const durationMs = customDurationMs || (altRatio < 1.6 ? 480 : 720);
@@ -132,7 +118,7 @@ export function useHeroCamera({
       };
       flyRafRef.current = requestAnimationFrame(step);
     });
-  }, [boundingRegion, cancelFlyIn, mapRef]);
+  }, [cancelFlyIn, mapRef]);
 
   useEffect(() => {
     if (cameraMode === 'overview') fitOverview(true);
@@ -141,6 +127,8 @@ export function useHeroCamera({
 
   useEffect(() => {
     if (!flyInRequest?.id || !flyInRequest.position) return;
+    if (flyInRequest.id === lastHandledFlyIdRef.current) return;
+    lastHandledFlyIdRef.current = flyInRequest.id;
     const alt = flyInRequest.targetAltitude || computeTargetAltitude(flyInRequest.speedKmh, flyInRequest.transportMode);
     startFlyIn(flyInRequest.position, alt, flyInRequest.durationMs, flyInRequest.id);
   }, [flyInRequest, startFlyIn]);

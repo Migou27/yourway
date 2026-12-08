@@ -98,11 +98,11 @@ export default function HeroPathScrubber({
                   <Pressable
                     onPress={() => { triggerSelectionHaptic(); onCycleSpeed(); }}
                     hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
-                    accessible={true} accessibilityRole="button" accessibilityLabel={`Vitesse de lecture ${playbackSpeed}x`}
+                    accessible={true} accessibilityRole="button" accessibilityLabel={`Vitesse de lecture ${String(playbackSpeed).replace('.', ',')}x`}
                     testID="hero-path-speed-btn"
                     style={[styles.speedChip, { backgroundColor: isDark ? 'rgba(255,255,255,0.09)' : colors.surfaceSecondary, borderColor: colors.glassBorder || colors.separator }]}
                   >
-                    <Text style={[styles.speedText, { color: colors.text }]}>{playbackSpeed}x</Text>
+                    <Text style={[styles.speedText, { color: colors.text }]}>{`${String(playbackSpeed).replace('.', ',')}x`}</Text>
                   </Pressable>
                 )}
                 <View style={[styles.modeChip, { backgroundColor: isTransitNow ? colors.primaryLight : (colors.walkLight || colors.successLight) }]}>

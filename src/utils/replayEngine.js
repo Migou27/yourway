@@ -38,8 +38,8 @@ function buildPrecomputedSegments(sorted, segMode) {
 }
 
 function computeRecommendedDurationSec(totalDistM, activeSegmentsCount, hasTransit) {
-  const base = 11 + Math.sqrt(Math.max(0.2, totalDistM / 1000)) * 3.2 + Math.min(8, activeSegmentsCount * 1.1) + (hasTransit ? 3 : 0);
-  return Math.round(Math.max(12, Math.min(44, base)));
+  const base = (11 + Math.sqrt(Math.max(0.2, totalDistM / 1000)) * 3.2 + Math.min(8, activeSegmentsCount * 1.1) + (hasTransit ? 3 : 0)) * (4 / 3);
+  return Math.round(Math.max(16, Math.min(58, base)));
 }
 
 function smoothSegmentAltitudes(rawAlt, cumWeight, segIsBreak) {
