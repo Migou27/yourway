@@ -7,8 +7,7 @@ dist/
 web-build/
 expo-env.d.ts
 
-# Native builds
-ios/
+# Native builds (ios/ sources tracked; ios/.gitignore excludes Pods/, build/, .xcode.env.local)
 android/
 
 # Environment variables (Security Checklist: never commit any .env* file)
