@@ -1,13 +1,10 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { View, StyleSheet, Alert } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import ScreenStateWrapper from '../../src/components/ScreenStateWrapper';
-import LiquidGlassSurface from '../../src/components/LiquidGlassSurface';
-import SegmentedControl from '../../src/components/SegmentedControl';
 import ActivityMapCard from '../../src/components/ActivityMapCard';
+import ActivityTopOverlay from '../../src/components/ActivityTopOverlay';
 import HeroPathScrubber from '../../src/components/HeroPathScrubber';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useAuth } from '../../src/context/AuthContext';
@@ -15,15 +12,9 @@ import { useTracking } from '../../src/context/TrackingContext';
 import { useDailyActivity } from '../../src/hooks/useDailyActivity';
 import { prepareTrajectory, computeReplayFrame } from '../../src/utils/replayEngine';
 import { exportAndShareTrip } from '../../src/services/tripExportService';
-import { typography } from '../../src/theme/tokens';
 import { triggerSelectionHaptic, triggerLightHaptic } from '../../src/utils/haptics';
 
-const PERIOD_OPTIONS = [
-  { key: 'day', label: 'Jour', cloudOnly: false },
-  { key: 'week', label: 'Semaine', cloudOnly: false },
-  { key: 'month', label: 'Mois', cloudOnly: true },
-];
-const SPEED_OPTIONS = [1, 2, 4];
+const SPEED_OPTIONS = [0.5, 1, 2, 4];
 
 export default function ActivityScreen({ isLoading: propLoading, isError: propError, isEmpty: propEmpty, isOffline: propOffline }) {
   const { colors, isDark } = useTheme();
@@ -36,7 +27,11 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
   const [progress, setProgress] = useState(1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
-  const [isFreeCamera, setIsFreeCamera] = useState(false);
+  const [cameraMode, setCameraMode] = useState('overview');
+  const [fitSignal, setFitSignal] = useState(0);
+  const progressRef = useRef(1);
+  progressRef.current = progress;
+
   const { data, status, error, isOffline: hookOffline, refetch } = useDailyActivity(selectedPeriod, selectedDateKey);
   const { summary, availableDates, currentLocation } = data;
   const isLoading = propLoading !== undefined ? propLoading : status === 'loading';
@@ -48,29 +43,49 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
 
   useEffect(() => {
     if (!isPlaying) return undefined;
-    const step = 0.0045 * playbackSpeed;
-    const timer = setInterval(() => {
-      setProgress((prev) => {
-        if (prev + step >= 1) { setIsPlaying(false); return 1; }
-        return Number((prev + step).toFixed(4));
-      });
-    }, 45);
-    return () => clearInterval(timer);
-  }, [isPlaying, playbackSpeed]);
+    let rafId = null;
+    let lastTs = null;
+    const durationSec = Math.max(10, preparedTrajectory.recommendedDurationSec || 18);
 
-  const promptCloudAccount = (featureTitle) => Alert.alert(
+    const tick = (nowTs) => {
+      if (lastTs === null) lastTs = nowTs;
+      const dtSec = Math.min(0.1, Math.max(0.004, (nowTs - lastTs) / 1000));
+      lastTs = nowTs;
+      const next = progressRef.current + (dtSec * playbackSpeed) / durationSec;
+      if (next >= 1) {
+        progressRef.current = 1;
+        setProgress(1);
+        setIsPlaying(false);
+        setCameraMode('overview');
+        setFitSignal((v) => v + 1);
+        return;
+      }
+      progressRef.current = next;
+      setProgress(next);
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => { if (rafId !== null) cancelAnimationFrame(rafId); };
+  }, [isPlaying, playbackSpeed, preparedTrajectory.recommendedDurationSec]);
+
+  const promptCloudAccount = useCallback((featureTitle) => Alert.alert(
     `${featureTitle} · Compte requis`,
     'Créez un compte gratuit pour consulter votre historique mensuel, exporter vos trajets et sauvegarder vos données en toute confidentialité.',
     [{ text: 'Plus tard', style: 'cancel' }, { text: 'Créer un compte', onPress: () => router.push('/(auth)/register') }]
-  );
+  ), [router]);
 
-  const handleSelectPeriod = (option) => {
+  const handleSelectPeriod = useCallback((option) => {
     triggerSelectionHaptic();
     if (option.cloudOnly && !isAuthenticated) { promptCloudAccount('Historique mensuel'); return; }
-    setIsPlaying(false); setSelectedPeriod(option.key); setProgress(1); setIsFreeCamera(false);
-  };
+    setIsPlaying(false); setSelectedPeriod(option.key); setProgress(1); setCameraMode('overview'); setFitSignal((v) => v + 1);
+  }, [isAuthenticated, promptCloudAccount]);
 
-  const handleExportTrip = () => {
+  const handleSelectDate = useCallback((dateStr) => {
+    triggerSelectionHaptic();
+    setIsPlaying(false); setSelectedDateKey(dateStr); setProgress(1); setCameraMode('overview'); setFitSignal((v) => v + 1);
+  }, []);
+
+  const handleExportTrip = useCallback(() => {
     triggerLightHaptic();
     if (!isAuthenticated) { promptCloudAccount('Export de parcours'); return; }
     if (!summary.points || summary.points.length === 0) {
@@ -82,10 +97,7 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
       { text: 'Fichier GPS (.gpx)', onPress: () => exportAndShareTrip(label, summary.points, 'gpx') },
       { text: 'Données complètes (.json)', onPress: () => exportAndShareTrip(label, summary.points, 'json') },
     ]);
-  };
-
-  const ctaGradient = colors.ctaGradient || ['#48A3FF', '#1F73F5'];
-  const onPrimary = colors.onPrimary || '#FFFFFF';
+  }, [isAuthenticated, promptCloudAccount, summary.points, selectedDateKey, availableDates, selectedPeriod]);
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -95,81 +107,38 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
       >
         <View style={styles.mapStage}>
           <ActivityMapCard
-            allPoints={summary.points} traversedPoints={frame.traversedPoints}
-            firstPoint={summary.firstPoint} lastPoint={summary.lastPoint}
+            allPoints={summary.points} precomputedSegments={preparedTrajectory.precomputedSegments}
+            activeSegments={frame.activeSegments} firstPoint={summary.firstPoint} lastPoint={summary.lastPoint}
             currentPosition={frame.currentPosition} currentLocation={currentLocation}
             currentTimeFormatted={frame.currentTimeFormatted} currentLabel={frame.currentLabel}
-            isFreeCamera={isFreeCamera}
-            onEnterFreeMode={() => setIsFreeCamera(true)}
-            onRecenterCamera={() => setIsFreeCamera(false)}
+            speedKmh={frame.speedKmh} bearing={frame.bearing} transportMode={frame.transportMode}
+            isPlaying={isPlaying} cameraMode={cameraMode} onChangeCameraMode={setCameraMode} fitSignal={fitSignal}
           />
 
-          <SafeAreaView pointerEvents="box-none" style={styles.topOverlaySafe} edges={['top']}>
-            <LiquidGlassSurface glassEffectStyle="regular" style={styles.topFloatingMenu}>
-              <View style={styles.headerRow}>
-                <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Mon activité</Text>
-                <Pressable
-                  onPress={handleExportTrip}
-                  accessible={true} accessibilityRole="button"
-                  accessibilityLabel={isAuthenticated ? 'Exporter le parcours en GPX ou JSON' : 'Export GPX verrouillé, créer un compte Cloud'}
-                  testID="activity-export-button"
-                  style={({ pressed }) => [{ opacity: pressed ? 0.75 : 1 }]}
-                >
-                  <LiquidGlassSurface isInteractive={true} glassEffectStyle="regular" style={styles.exportBtn}>
-                    <Ionicons name={isAuthenticated ? 'share-outline' : 'lock-closed-outline'} size={18} color={colors.text} />
-                  </LiquidGlassSurface>
-                </Pressable>
-              </View>
+          <ActivityTopOverlay
+            colors={colors} isDark={isDark} isAuthenticated={isAuthenticated}
+            selectedPeriod={selectedPeriod} selectedDateKey={selectedDateKey} availableDates={availableDates}
+            onSelectPeriod={handleSelectPeriod} onSelectDate={handleSelectDate} onExportTrip={handleExportTrip}
+          />
 
-              <SegmentedControl
-                selectedKey={selectedPeriod}
-                onSelect={handleSelectPeriod}
-                accessibilityLabel="Sélecteur de période Jour, Semaine ou Mois"
-                options={PERIOD_OPTIONS.map((o) => ({
-                  ...o,
-                  locked: o.cloudOnly && !isAuthenticated,
-                  testID: `period-selector-${o.key}`,
-                  accessibilityLabel: o.cloudOnly && !isAuthenticated ? `${o.label}, nécessite un compte` : `Afficher l'activité par ${o.label}`,
-                }))}
-              />
-
-              {selectedPeriod === 'day' && availableDates.length > 1 && (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.daysRow}>
-                  {availableDates.map((dateStr, idx) => {
-                    const isSelected = (selectedDateKey || availableDates[0]) === dateStr;
-                    const label = idx === 0 ? `Aujourd’hui (${dateStr.slice(5)})` : idx === 1 ? `Hier (${dateStr.slice(5)})` : dateStr;
-                    return (
-                      <Pressable
-                        key={dateStr}
-                        onPress={() => { triggerSelectionHaptic(); setIsPlaying(false); setSelectedDateKey(dateStr); setProgress(1); setIsFreeCamera(false); }}
-                        accessible={true} accessibilityRole="button" accessibilityState={{ selected: isSelected }} accessibilityLabel={`Sélectionner le jour ${label}`}
-                      >
-                        {isSelected ? (
-                          <LinearGradient colors={ctaGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.dayChip}>
-                            <Text style={[styles.dayChipText, { color: onPrimary }]}>{label}</Text>
-                          </LinearGradient>
-                        ) : (
-                          <View style={[styles.dayChip, { backgroundColor: isDark ? 'rgba(13, 24, 44, 0.7)' : colors.surfaceSecondary, borderColor: colors.glassBorder || colors.separator, borderWidth: 1 }]}>
-                            <Text style={[styles.dayChipText, { color: colors.text }]}>{label}</Text>
-                          </View>
-                        )}
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              )}
-            </LiquidGlassSurface>
-          </SafeAreaView>
-
-          <View pointerEvents="box-none" style={[styles.bottomFloatingWrap, { bottom: Math.max(12, insets.bottom + 4) + 76 }]}>
+          <View pointerEvents="box-none" style={[styles.bottomFloatingWrap, { bottom: Math.max(10, insets.bottom + 2) + 68 }]}>
             <HeroPathScrubber
-              progress={progress} onSeek={(ratio) => { if (isPlaying) setIsPlaying(false); setProgress(ratio); }}
-              isPlaying={isPlaying} onTogglePlay={() => { if (isPlaying) setIsPlaying(false); else { if (progress >= 0.99) setProgress(0); setIsPlaying(true); } }}
-              playbackSpeed={playbackSpeed} onCycleSpeed={() => setPlaybackSpeed((p) => SPEED_OPTIONS[(SPEED_OPTIONS.indexOf(p) + 1) % SPEED_OPTIONS.length])}
+              progress={progress}
+              onSeek={(ratio) => { if (isPlaying) setIsPlaying(false); setProgress(ratio); if (cameraMode === 'overview') setCameraMode('follow'); }}
+              isPlaying={isPlaying}
+              onTogglePlay={() => {
+                if (isPlaying) { setIsPlaying(false); return; }
+                if (progress >= 0.99) setProgress(0);
+                setCameraMode('follow');
+                setIsPlaying(true);
+              }}
+              playbackSpeed={playbackSpeed}
+              onCycleSpeed={() => setPlaybackSpeed((p) => SPEED_OPTIONS[(SPEED_OPTIONS.indexOf(p) + 1) % SPEED_OPTIONS.length])}
               firstActivityTime={summary.firstActivityTime} lastActivityTime={summary.lastActivityTime}
               currentTimeFormatted={frame.currentTimeFormatted} currentLabel={frame.currentLabel}
               cumulativeDistanceKm={frame.cumulativeDistanceKm} totalDistanceKm={summary.totalDistanceKm}
-              pointCount={summary.pointCount} onLoadMockData={loadMockData}
+              pointCount={summary.pointCount} speedKmh={frame.speedKmh} transportMode={frame.transportMode}
+              onLoadMockData={loadMockData}
             />
           </View>
         </View>
@@ -181,13 +150,5 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   mapStage: { flex: 1, width: '100%', height: '100%', position: 'relative' },
-  topOverlaySafe: { position: 'absolute', top: 0, left: 12, right: 12, zIndex: 10 },
-  topFloatingMenu: { marginTop: 6, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 24, gap: 10 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  exportBtn: { minWidth: 44, minHeight: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
-  title: { ...typography.largeTitle, fontSize: 26, lineHeight: 34 },
-  daysRow: { gap: 8, paddingTop: 2 },
-  dayChip: { minHeight: 40, paddingHorizontal: 15, borderRadius: 20, borderCurve: 'continuous', justifyContent: 'center', alignItems: 'center' },
-  dayChipText: { fontSize: 13, fontWeight: '700', ...typography.tabular },
-  bottomFloatingWrap: { position: 'absolute', left: 12, right: 12, zIndex: 10 },
+  bottomFloatingWrap: { position: 'absolute', left: 10, right: 10, zIndex: 10 },
 });
