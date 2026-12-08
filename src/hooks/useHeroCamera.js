@@ -108,7 +108,7 @@ export function useHeroCamera({
     resolveStartCamera(mapRef.current, camStateRef.current, boundingRegion, toCam).then((fromCam) => {
       if (runId !== flyRunIdRef.current) return;
       const altRatio = Math.max(fromCam.altitude, toCam.altitude) / Math.max(250, Math.min(fromCam.altitude, toCam.altitude));
-      const durationMs = customDurationMs || (altRatio < 1.6 ? 260 : 380);
+      const durationMs = customDurationMs || (altRatio < 1.6 ? 480 : 720);
       let startTs = null;
       let lastApplyTs = 0;
 
@@ -190,7 +190,7 @@ export function useHeroCamera({
   const recenterNow = useCallback(() => {
     if (!currentPosition) return;
     const alt = targetAltitude || computeTargetAltitude(speedKmh, transportMode);
-    startFlyIn(currentPosition, alt, 300, null);
+    startFlyIn(currentPosition, alt, 460, null);
   }, [currentPosition, speedKmh, startFlyIn, targetAltitude, transportMode]);
 
   return { fitOverview, recenterNow, cancelFlyIn };

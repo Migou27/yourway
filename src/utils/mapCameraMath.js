@@ -130,11 +130,12 @@ export function computeLookAheadCenter(position, bearingDeg, speedKmh = 0, altit
 }
 
 /**
- * Easing cubique doux pour le zoom initial rapide (fly-in).
+ * Easing quintique (smootherstep : accélération et décélération infiniment douces)
+ * pour un zoom initial cinématique et velouté.
  */
 export function easeInOutCubic(t) {
   const c = Math.max(0, Math.min(1, Number(t) || 0));
-  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+  return c * c * c * (c * (c * 6 - 15) + 10);
 }
 
 /**
@@ -154,7 +155,8 @@ export function interpolateCameraFlyIn(fromCam, toCam, rawT) {
 }
 
 /**
- * Suivi caméra calme avec laisse (dead-zone ~8.5% de l'altitude) et hystérésis zoom (±6%).
+ * Suivi caméra calme avec laisse (dead-zone ~4.5% de l'altitude) et garde-fou
+ * garantissant que le point reste toujours dans la fenêtre centrale (<= 12.5%).
  */
 export function stepCameraFollow(prev, target, dtSec = 0.016, useLeash = true) {
   if (!prev || !target) return target;
@@ -167,20 +169,28 @@ export function stepCameraFollow(prev, target, dtSec = 0.016, useLeash = true) {
   const altRatio = safeTargetAlt / safePrevAlt;
   let nextAlt = safePrevAlt;
   if (Math.abs(altRatio - 1) > 0.06) {
-    const altAlpha = 1 - Math.exp(-dt / (safeTargetAlt > safePrevAlt ? 0.36 : 0.62));
+    const altAlpha = 1 - Math.exp(-dt / (safeTargetAlt > safePrevAlt ? 0.34 : 0.58));
     nextAlt = Math.exp(Math.log(safePrevAlt) + (Math.log(safeTargetAlt) - Math.log(safePrevAlt)) * altAlpha);
   }
 
-  const leashM = useLeash ? Math.max(55, safePrevAlt * 0.085) : 0;
+  const leashM = useLeash ? Math.max(35, nextAlt * 0.045) : 0;
+  const maxOffsetM = useLeash ? Math.max(95, nextAlt * 0.125) : 0;
   let nextLat = prev.latitude;
   let nextLng = prev.longitude;
   if (distM > leashM) {
     const excessRatio = (distM - leashM) / Math.max(1, distM);
     const desiredLat = prev.latitude + (target.latitude - prev.latitude) * excessRatio;
     const desiredLng = prev.longitude + (target.longitude - prev.longitude) * excessRatio;
-    const posAlpha = 1 - Math.exp(-dt / (distM > safePrevAlt * 0.32 ? 0.16 : 0.28));
+    const posAlpha = 1 - Math.exp(-dt / (distM > nextAlt * 0.11 ? 0.065 : 0.14));
     nextLat = prev.latitude + (desiredLat - prev.latitude) * posAlpha;
     nextLng = prev.longitude + (desiredLng - prev.longitude) * posAlpha;
+
+    const afterDistM = calculateHaversineDistance({ latitude: nextLat, longitude: nextLng }, target);
+    if (useLeash && afterDistM > maxOffsetM) {
+      const pullRatio = (afterDistM - maxOffsetM) / Math.max(1, afterDistM);
+      nextLat += (target.latitude - nextLat) * pullRatio;
+      nextLng += (target.longitude - nextLng) * pullRatio;
+    }
   }
   return { latitude: nextLat, longitude: nextLng, altitude: Math.round(nextAlt) };
 }

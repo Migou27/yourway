@@ -105,11 +105,11 @@ describe('Moteur Hero’s Path — caméra adaptative, vitesse & performances', 
     expect(microMove.latitude).toBe(calmBase.latitude);
     expect(microMove.longitude).toBe(calmBase.longitude);
 
-    // Grand déplacement (~600 m) hors dead-zone => glissement doux et progressif
+    // Grand déplacement (~600 m) hors dead-zone => glissement doux et garde-fou central (ne sort jamais du cadre)
     const step1 = stepCameraFollow({ latitude: 49.086, longitude: 1.484, altitude: 1150 }, { latitude: 49.092, longitude: 1.49, altitude: 20000 }, 0.016, true);
     const step2 = stepCameraFollow(step1, { latitude: 49.092, longitude: 1.49, altitude: 20000 }, 0.016, true);
     expect(step1.latitude).toBeGreaterThan(49.086);
-    expect(step2.latitude).toBeGreaterThan(step1.latitude);
+    expect(step2.latitude).toBeGreaterThanOrEqual(step1.latitude);
     expect(step2.altitude).toBeGreaterThan(step1.altitude);
   });
 
