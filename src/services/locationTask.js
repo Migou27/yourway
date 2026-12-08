@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { evaluateLocationPoint, getFirstAndLastActivity } from '../utils/trackingFilters';
 import { refineOrEstimatePoint, bridgeShortSignalGap, isMeaningfulDisplacement } from '../utils/deadReckoning';
 import { toLocalDateKey, getLastRealPoint, stripTrailingEstimatedPoints, sanitizeDailyTripsMap, isNullIslandCoord } from '../utils/locationQuality';
-import { matchAndApplyTransitRoute } from '../utils/transitMatcher';
+import { matchAndApplyTransitRoute, isPostTransitArrivalOverlap } from '../utils/transitMatcher';
 import { STORAGE_KEYS, DEFAULT_WEEKLY_SCHEDULE } from './localStorageService';
 import { consumeNativeBackgroundLocations } from './nativeBgLocationService';
 import { triggerSmartEncryptedSync, resetInactivitySyncTimer, checkDailyFixedSyncCheckpoint } from './trackingSync';
@@ -111,6 +111,7 @@ async function processBatchInternal(rawLocations = []) {
 
       if (!refined.isEstimated && lastReal && !hasVoluntaryBreak && !isMeaningfulDisplacement(lastReal, refined)) continue;
 
+      let skipRawAppend = false;
       if (hasVoluntaryBreak) {
         if (refined.isEstimated) continue;
         stripTrailingEstimatedPoints(dayPoints);
@@ -120,27 +121,35 @@ async function processBatchInternal(rawLocations = []) {
         pendingBreakDirty = true;
       } else if (!refined.isEstimated) {
         const transit = matchAndApplyTransitRoute(dayPoints, refined, favoriteRoutes, rules);
-        if (transit.matched && transit.isFinalJourneyMatch && notificationsEnabled) {
-          const notifKey = `${dateKey}:${transit.route?.id || transit.route?.lineName}:${transit.fromStation?.name || ''}->${transit.toStation?.name || ''}`;
-          const nowMs = new Date(timestamp).getTime() || Date.now();
-          const lastSentMs = Number(lastTransitNotifs[notifKey]) || 0;
-          if (!lastSentMs || nowMs - lastSentMs > TRANSIT_NOTIF_COOLDOWN_MS) {
-            lastTransitNotifs[notifKey] = nowMs;
-            transitNotifsDirty = true;
-            sendLocalTrackingNotification('Trajet transport terminé', `${transit.route?.lineName || 'Ligne'} : ${transit.fromStation?.name} → ${transit.toStation?.name}`, '/(tabs)/activity');
+        if (transit.matched) {
+          skipRawAppend = Boolean(transit.skipRawAppend);
+          if (transit.isFinalJourneyMatch) {
+            completedTransitDateKey = dateKey;
+            if (notificationsEnabled) {
+              const notifKey = `${dateKey}:${transit.route?.id || transit.route?.lineName}:${transit.fromStation?.name || ''}->${transit.toStation?.name || ''}`;
+              const nowMs = new Date(timestamp).getTime() || Date.now();
+              const lastSentMs = Number(lastTransitNotifs[notifKey]) || 0;
+              if (!lastSentMs || nowMs - lastSentMs > TRANSIT_NOTIF_COOLDOWN_MS) {
+                lastTransitNotifs[notifKey] = nowMs;
+                transitNotifsDirty = true;
+                sendLocalTrackingNotification('Trajet transport terminé', `${transit.route?.lineName || 'Ligne'} : ${transit.fromStation?.name} → ${transit.toStation?.name}`, '/(tabs)/activity');
+              }
+            }
           }
-          completedTransitDateKey = dateKey;
-        } else if (transit.matched && transit.isFinalJourneyMatch) {
-          completedTransitDateKey = dateKey;
-        } else if (!transit.matched) {
+        } else {
+          if (isPostTransitArrivalOverlap(dayPoints, refined)) continue;
           stripTrailingEstimatedPoints(dayPoints);
           const bridged = bridgeShortSignalGap(dayPoints, refined, rules);
           if (bridged.length > 0) dayPoints.push(...bridged);
         }
       }
 
-      dayPoints.push(refined);
-      lastAcceptedPoint = refined;
+      if (!skipRawAppend) {
+        dayPoints.push(refined);
+        lastAcceptedPoint = refined;
+      } else {
+        lastAcceptedPoint = dayPoints[dayPoints.length - 1] || refined;
+      }
       hasChanges = true;
     }
 
