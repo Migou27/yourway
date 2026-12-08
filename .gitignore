@@ -14,13 +14,14 @@ android/
 .env
 .env.*
 
-# Hors-repo project documents, AI instructions, skills & roadmap
+# Hors-repo project documents & roadmap
 documents/
-AGENTS.md
-agent.md
-.agents/
 ROADMAP.md
 DOC_IA.md
+
+# Python bytecode (skills scripts)
+__pycache__/
+*.pyc
 
 # Logs & OS
 npm-debug.*
