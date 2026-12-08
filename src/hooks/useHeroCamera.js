@@ -1,12 +1,20 @@
 import { useRef, useEffect, useCallback } from 'react';
 import {
   computeTargetAltitude,
-  computeLookAheadCenter,
   interpolateCameraFlyIn,
   stepCameraFollow,
 } from '../utils/mapCameraMath';
 
-const MIN_FRAME_INTERVAL_MS = 14; // Cap fluide 60 fps (évite de saturer MapKit sur ProMotion 120 Hz)
+const MIN_FRAME_INTERVAL_MS = 14; // Cap fluide 60 fps
+
+function hasCameraMoved(prev, next) {
+  if (!prev || !next) return true;
+  return (
+    Math.abs(next.latitude - prev.latitude) >= 0.000003
+    || Math.abs(next.longitude - prev.longitude) >= 0.000003
+    || Math.abs(next.altitude - prev.altitude) >= 8
+  );
+}
 
 function applyCameraInstant(mapInstance, cam) {
   if (!mapInstance || !cam) return;
@@ -43,13 +51,13 @@ async function resolveStartCamera(mapInstance, fallbackCam, boundingRegion, targ
 }
 
 /**
- * Pilote Apple Maps (MapKit) à 60 fps via setCamera pour :
- * 1) un zoom initial rapide (fly-in ~380 ms) avant le départ du tracé,
- * 2) un suivi continu ultra-fluide sans à-coups d'ease-in-out.
+ * Pilote Apple Maps (MapKit) à 60 fps via setCamera :
+ * 1) fly-in rapide (~360 ms) avant le démarrage du parcours,
+ * 2) suivi calme avec laisse souple (dead-zone) et altitude pré-lissée synchro avec le point.
  */
 export function useHeroCamera({
   mapRef, boundingRegion, initialRegion, insets,
-  currentPosition, speedKmh, bearing, transportMode,
+  currentPosition, speedKmh, transportMode, targetAltitude,
   isPlaying, cameraMode, fitSignal, flyInRequest, onFlyInComplete,
 }) {
   const camStateRef = useRef(null);
@@ -59,8 +67,8 @@ export function useHeroCamera({
   const onFlyInCompleteRef = useRef(onFlyInComplete);
   onFlyInCompleteRef.current = onFlyInComplete;
 
-  const targetRef = useRef({ currentPosition, speedKmh, bearing, transportMode });
-  targetRef.current = { currentPosition, speedKmh, bearing, transportMode };
+  const targetRef = useRef({ currentPosition, speedKmh, transportMode, targetAltitude });
+  targetRef.current = { currentPosition, speedKmh, transportMode, targetAltitude };
 
   const cancelFlyIn = useCallback(() => {
     flyRunIdRef.current += 1;
@@ -87,7 +95,7 @@ export function useHeroCamera({
     }
   }, [boundingRegion, cancelFlyIn, initialRegion, insets.bottom, insets.top, mapRef]);
 
-  const startFlyIn = useCallback((position, targetSpeed, targetMode, customDurationMs, completeId = null) => {
+  const startFlyIn = useCallback((position, targetAlt, customDurationMs, completeId = null) => {
     if (!position || !mapRef.current) {
       if (completeId !== null) onFlyInCompleteRef.current?.(completeId);
       return;
@@ -95,8 +103,7 @@ export function useHeroCamera({
     cancelFlyIn();
     const runId = flyRunIdRef.current;
     isFlyingInRef.current = true;
-    const targetAlt = computeTargetAltitude(targetSpeed, targetMode);
-    const toCam = { latitude: position.latitude, longitude: position.longitude, altitude: targetAlt };
+    const toCam = { latitude: position.latitude, longitude: position.longitude, altitude: targetAlt || 1150 };
 
     resolveStartCamera(mapRef.current, camStateRef.current, boundingRegion, toCam).then((fromCam) => {
       if (runId !== flyRunIdRef.current) return;
@@ -134,7 +141,8 @@ export function useHeroCamera({
 
   useEffect(() => {
     if (!flyInRequest?.id || !flyInRequest.position) return;
-    startFlyIn(flyInRequest.position, flyInRequest.speedKmh, flyInRequest.transportMode, flyInRequest.durationMs, flyInRequest.id);
+    const alt = flyInRequest.targetAltitude || computeTargetAltitude(flyInRequest.speedKmh, flyInRequest.transportMode);
+    startFlyIn(flyInRequest.position, alt, flyInRequest.durationMs, flyInRequest.id);
   }, [flyInRequest, startFlyIn]);
 
   useEffect(() => {
@@ -149,14 +157,13 @@ export function useHeroCamera({
       lastTs = nowTs;
 
       if (!isFlyingInRef.current && mapRef.current) {
-        const { currentPosition: pos, speedKmh: spd, bearing: brg, transportMode: mode } = targetRef.current;
+        const { currentPosition: pos, speedKmh: spd, transportMode: mode, targetAltitude: plannedAlt } = targetRef.current;
         if (pos) {
-          const targetAlt = computeTargetAltitude(spd, mode);
-          const lookCenter = computeLookAheadCenter(pos, brg, spd, targetAlt);
-          const targetCam = { latitude: lookCenter.latitude, longitude: lookCenter.longitude, altitude: targetAlt };
-          const nextCam = stepCameraFollow(camStateRef.current, targetCam, dtSec);
+          const alt = plannedAlt || computeTargetAltitude(spd, mode);
+          const prevCam = camStateRef.current;
+          const nextCam = stepCameraFollow(prevCam, { latitude: pos.latitude, longitude: pos.longitude, altitude: alt }, dtSec, true);
           camStateRef.current = nextCam;
-          if (nowTs - lastApplyTs >= MIN_FRAME_INTERVAL_MS) {
+          if (hasCameraMoved(prevCam, nextCam) && nowTs - lastApplyTs >= MIN_FRAME_INTERVAL_MS) {
             lastApplyTs = nowTs;
             applyCameraInstant(mapRef.current, nextCam);
           }
@@ -171,18 +178,20 @@ export function useHeroCamera({
 
   useEffect(() => {
     if (cameraMode !== 'follow' || isPlaying || isFlyingInRef.current || !currentPosition || !mapRef.current) return;
-    const targetAlt = computeTargetAltitude(speedKmh, transportMode);
-    const nextCam = stepCameraFollow(camStateRef.current, { latitude: currentPosition.latitude, longitude: currentPosition.longitude, altitude: targetAlt }, 0.09);
+    const alt = targetAltitude || computeTargetAltitude(speedKmh, transportMode);
+    const prevCam = camStateRef.current;
+    const nextCam = stepCameraFollow(prevCam, { latitude: currentPosition.latitude, longitude: currentPosition.longitude, altitude: alt }, 0.1, false);
     camStateRef.current = nextCam;
-    applyCameraInstant(mapRef.current, nextCam);
-  }, [cameraMode, isPlaying, currentPosition, speedKmh, transportMode, mapRef]);
+    if (hasCameraMoved(prevCam, nextCam)) applyCameraInstant(mapRef.current, nextCam);
+  }, [cameraMode, isPlaying, currentPosition, speedKmh, transportMode, targetAltitude, mapRef]);
 
   useEffect(() => cancelFlyIn, [cancelFlyIn]);
 
   const recenterNow = useCallback(() => {
     if (!currentPosition) return;
-    startFlyIn(currentPosition, speedKmh, transportMode, 300, null);
-  }, [currentPosition, speedKmh, startFlyIn, transportMode]);
+    const alt = targetAltitude || computeTargetAltitude(speedKmh, transportMode);
+    startFlyIn(currentPosition, alt, 300, null);
+  }, [currentPosition, speedKmh, startFlyIn, targetAltitude, transportMode]);
 
   return { fitOverview, recenterNow, cancelFlyIn };
 }

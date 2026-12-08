@@ -132,7 +132,7 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
             activeSegments={frame.activeSegments} firstPoint={summary.firstPoint} lastPoint={summary.lastPoint}
             currentPosition={frame.currentPosition} currentLocation={currentLocation}
             currentTimeFormatted={frame.currentTimeFormatted} currentLabel={frame.currentLabel}
-            speedKmh={frame.speedKmh} bearing={frame.bearing} transportMode={frame.transportMode}
+            speedKmh={frame.speedKmh} transportMode={frame.transportMode} targetAltitude={frame.targetAltitude}
             isPlaying={isPlaying} cameraMode={cameraMode} onChangeCameraMode={handleChangeCameraMode}
             fitSignal={fitSignal} flyInRequest={flyInRequest} onFlyInComplete={handleFlyInComplete}
           />
@@ -160,7 +160,10 @@ export default function ActivityScreen({ isLoading: propLoading, isError: propEr
                   const id = Date.now();
                   activeFlyIdRef.current = id;
                   setIsFocusing(true);
-                  setFlyInRequest({ id, position: startFrame.currentPosition, speedKmh: startFrame.speedKmh, transportMode: startFrame.transportMode });
+                  setFlyInRequest({
+                    id, position: startFrame.currentPosition, speedKmh: startFrame.speedKmh,
+                    transportMode: startFrame.transportMode, targetAltitude: startFrame.targetAltitude,
+                  });
                 } else {
                   setIsPlaying(true);
                 }

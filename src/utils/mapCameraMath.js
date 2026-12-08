@@ -96,34 +96,28 @@ export function computeBoundingRegion(points = []) {
 }
 
 /**
- * Calcule l'altitude Apple Maps idéale (mètres) en fonction de la vitesse instantanée.
- * Plus on va vite (train/TGV), plus la caméra dézoome pour garder le tracé lisible
- * et permettre à MapKit de charger les tuiles sans saccades.
+ * Calcule l'altitude Apple Maps idéale (mètres) par paliers stables.
+ * Évite les micro-zooms parasites sur de petites variations GPS à pied ou en ville.
  */
 export function computeTargetAltitude(speedKmh = 0, transportMode = 'walk') {
   const v = Math.max(0, Number(speedKmh) || 0);
-  if (transportMode === 'dashed') return Math.max(4500, Math.min(28000, 3500 + v * 140));
-
-  let altitude;
-  if (v <= 7) {
-    altitude = 850 + v * 50;
-  } else if (v <= 25) {
-    altitude = 1200 + (v - 7) * 95;
-  } else if (v <= 70) {
-    altitude = 2910 + (v - 25) * 115;
-  } else if (v <= 170) {
-    altitude = 8085 + (v - 70) * 175;
-  } else {
-    altitude = 25585 + (v - 170) * 120;
+  if (transportMode === 'break') return 1200;
+  if (transportMode === 'dashed') return v > 60 ? 12000 : 5000;
+  if (transportMode === 'walk' && v < 16) return 1150;
+  if (transportMode === 'transit') {
+    if (v >= 170) return 28000;
+    if (v >= 95) return 20000;
+    if (v >= 45) return 11000;
+    return 5500;
   }
-
-  if (transportMode === 'transit') altitude = Math.max(altitude, 4200);
-  return Math.round(Math.max(800, Math.min(48000, altitude)));
+  if (v < 16) return 1150;
+  if (v < 50) return 3800;
+  if (v < 100) return 10500;
+  return 20000;
 }
 
 /**
- * Anticipe légèrement la position devant le curseur (look-ahead) pour que
- * l'utilisateur voie où va le trajet et qu'Apple Maps précharge les tuiles à venir.
+ * Anticipe légèrement la position devant le curseur (utilitaire conservé pour compatibilité).
  */
 export function computeLookAheadCenter(position, bearingDeg, speedKmh = 0, altitudeM = 1200) {
   if (!position) return null;
@@ -139,15 +133,12 @@ export function computeLookAheadCenter(position, bearingDeg, speedKmh = 0, altit
  * Easing cubique doux pour le zoom initial rapide (fly-in).
  */
 export function easeInOutCubic(t) {
-  const clamped = Math.max(0, Math.min(1, Number(t) || 0));
-  return clamped < 0.5
-    ? 4 * clamped * clamped * clamped
-    : 1 - Math.pow(-2 * clamped + 2, 3) / 2;
+  const c = Math.max(0, Math.min(1, Number(t) || 0));
+  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
 }
 
 /**
- * Interpole une caméra entre deux états (centre linéaire + altitude logarithmique
- * pour une vitesse de zoom optiquement constante).
+ * Interpole une caméra entre deux états (centre linéaire + altitude logarithmique).
  */
 export function interpolateCameraFlyIn(fromCam, toCam, rawT) {
   if (!fromCam || !toCam) return toCam || fromCam;
@@ -163,34 +154,37 @@ export function interpolateCameraFlyIn(fromCam, toCam, rawT) {
 }
 
 /**
- * Filtrage exponentiel continu (indépendant du framerate) pour le suivi caméra
- * 60 fps sans à-coups. Altitude lissée en espace logarithmique (dézoom rapide,
- * re-zoom doux).
+ * Suivi caméra calme avec laisse (dead-zone ~8.5% de l'altitude) et hystérésis zoom (±6%).
  */
-export function stepCameraFollow(prev, target, dtSec = 0.016) {
+export function stepCameraFollow(prev, target, dtSec = 0.016, useLeash = true) {
   if (!prev || !target) return target;
-  const distJumpM = calculateHaversineDistance(prev, target);
-  if (distJumpM > 15000) return target;
+  const distM = calculateHaversineDistance(prev, target);
+  const safePrevAlt = Math.max(250, Number(prev.altitude) || 1150);
+  const safeTargetAlt = Math.max(250, Number(target.altitude) || 1150);
+  if (distM > Math.max(15000, safePrevAlt * 3)) return target;
 
   const dt = Math.max(0.004, Math.min(0.1, Number(dtSec) || 0.016));
-  const posAlpha = 1 - Math.exp(-dt / 0.14);
-  const altTau = target.altitude > prev.altitude ? 0.22 : 0.45;
-  const altAlpha = 1 - Math.exp(-dt / altTau);
+  const altRatio = safeTargetAlt / safePrevAlt;
+  let nextAlt = safePrevAlt;
+  if (Math.abs(altRatio - 1) > 0.06) {
+    const altAlpha = 1 - Math.exp(-dt / (safeTargetAlt > safePrevAlt ? 0.36 : 0.62));
+    nextAlt = Math.exp(Math.log(safePrevAlt) + (Math.log(safeTargetAlt) - Math.log(safePrevAlt)) * altAlpha);
+  }
 
-  const safePrevAlt = Math.max(250, Number(prev.altitude) || 1200);
-  const safeTargetAlt = Math.max(250, Number(target.altitude) || 1200);
-  const nextAlt = Math.exp(Math.log(safePrevAlt) + (Math.log(safeTargetAlt) - Math.log(safePrevAlt)) * altAlpha);
-
-  return {
-    latitude: prev.latitude + (target.latitude - prev.latitude) * posAlpha,
-    longitude: prev.longitude + (target.longitude - prev.longitude) * posAlpha,
-    altitude: Math.round(nextAlt),
-  };
+  const leashM = useLeash ? Math.max(55, safePrevAlt * 0.085) : 0;
+  let nextLat = prev.latitude;
+  let nextLng = prev.longitude;
+  if (distM > leashM) {
+    const excessRatio = (distM - leashM) / Math.max(1, distM);
+    const desiredLat = prev.latitude + (target.latitude - prev.latitude) * excessRatio;
+    const desiredLng = prev.longitude + (target.longitude - prev.longitude) * excessRatio;
+    const posAlpha = 1 - Math.exp(-dt / (distM > safePrevAlt * 0.32 ? 0.16 : 0.28));
+    nextLat = prev.latitude + (desiredLat - prev.latitude) * posAlpha;
+    nextLng = prev.longitude + (desiredLng - prev.longitude) * posAlpha;
+  }
+  return { latitude: nextLat, longitude: nextLng, altitude: Math.round(nextAlt) };
 }
 
-/**
- * Lisse la cible caméra (compatibilité pas fixe).
- */
 export function smoothCameraState(prev, target) {
-  return stepCameraFollow(prev, target, 0.08);
+  return stepCameraFollow(prev, target, 0.08, false);
 }

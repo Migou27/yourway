@@ -26,7 +26,7 @@ const GhostTrackLayer = React.memo(function GhostTrackLayer({ segments, solidCol
 export default function ActivityMapCard({
   allPoints = [], precomputedSegments = [], activeSegments = [], firstPoint, lastPoint,
   currentPosition, currentLocation, currentTimeFormatted, currentLabel,
-  speedKmh = 0, bearing = 0, transportMode = 'walk', isPlaying = false,
+  speedKmh = 0, transportMode = 'walk', targetAltitude = null, isPlaying = false,
   cameraMode = 'overview', onChangeCameraMode, fitSignal = 0,
   flyInRequest = null, onFlyInComplete,
 }) {
@@ -55,7 +55,7 @@ export default function ActivityMapCard({
 
   const { fitOverview, recenterNow } = useHeroCamera({
     mapRef, boundingRegion, initialRegion, insets,
-    currentPosition, speedKmh, bearing, transportMode,
+    currentPosition, speedKmh, transportMode, targetAltitude,
     isPlaying, cameraMode, fitSignal, flyInRequest, onFlyInComplete,
   });
 

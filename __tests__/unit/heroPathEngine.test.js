@@ -98,11 +98,35 @@ describe('Moteur Hero’s Path — caméra adaptative, vitesse & performances', 
     expect(atHalf.altitude).toBeCloseTo(10000, -2);
     expect(atEnd).toEqual(startCam);
 
-    // Suivi continu 60 fps : monotone, progressif, et plus rapide au dézoom qu'au re-zoom
-    const step1 = stepCameraFollow({ latitude: 49.086, longitude: 1.484, altitude: 1000 }, { latitude: 49.09, longitude: 1.49, altitude: 10000 }, 0.016);
-    const step2 = stepCameraFollow(step1, { latitude: 49.09, longitude: 1.49, altitude: 10000 }, 0.016);
+    // Suivi continu 60 fps : monotone, progressif, et dead-zone calme sur micro-mouvements
+    const calmBase = { latitude: 49.086, longitude: 1.484, altitude: 1150 };
+    // Micro-déplacement GPS (~25 m) dans la dead-zone (~98 m) => la caméra reste parfaitement immobile
+    const microMove = stepCameraFollow(calmBase, { latitude: 49.08622, longitude: 1.484, altitude: 1150 }, 0.016, true);
+    expect(microMove.latitude).toBe(calmBase.latitude);
+    expect(microMove.longitude).toBe(calmBase.longitude);
+
+    // Grand déplacement (~600 m) hors dead-zone => glissement doux et progressif
+    const step1 = stepCameraFollow({ latitude: 49.086, longitude: 1.484, altitude: 1150 }, { latitude: 49.092, longitude: 1.49, altitude: 20000 }, 0.016, true);
+    const step2 = stepCameraFollow(step1, { latitude: 49.092, longitude: 1.49, altitude: 20000 }, 0.016, true);
     expect(step1.latitude).toBeGreaterThan(49.086);
     expect(step2.latitude).toBeGreaterThan(step1.latitude);
     expect(step2.altitude).toBeGreaterThan(step1.altitude);
+  });
+
+  test('6. La vitesse visuelle reste constante quelle que soit la densité des points GPS', () => {
+    const t0 = new Date('2026-12-08T08:00:00.000Z').getTime();
+    // 200 m découpés en 10 segments de 20 m vs 200 m en 1 seul segment (même allure ~5 km/h)
+    const dense = [];
+    for (let i = 0; i <= 10; i += 1) {
+      dense.push({ latitude: 48.85 + i * 0.00018, longitude: 2.35, timestamp: new Date(t0 + i * 14000).toISOString() });
+    }
+    const sparse = [
+      { latitude: 48.85, longitude: 2.35, timestamp: new Date(t0).toISOString() },
+      { latitude: 48.8518, longitude: 2.35, timestamp: new Date(t0 + 140000).toISOString() },
+    ];
+    const pDense = prepareTrajectory(dense);
+    const pSparse = prepareTrajectory(sparse);
+    // Le poids total doit être quasi identique (< 5% d'écart) malgré 10x plus de points
+    expect(Math.abs(pDense.totalWeight - pSparse.totalWeight) / pSparse.totalWeight).toBeLessThan(0.05);
   });
 });
